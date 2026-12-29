@@ -345,11 +345,16 @@ export default function DoctorConsolePage() {
                   <div className="mt-1.5 flex items-center justify-between">
                     <button
                       type="button"
-                      onClick={() => setSlipAppt(inConsult)}
+                      onClick={() =>
+                        setSlipAppt({
+                          ...inConsult,
+                          rx_advice: rxAdvice.trim() || inConsult.rx_advice,
+                        })
+                      }
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline"
                     >
                       <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                      Print A4 Visit &amp; Rx Slip
+                      Rx PDF / Print Slip
                     </button>
                     <button
                       type="button"
@@ -425,6 +430,9 @@ export default function DoctorConsolePage() {
                         </span>
                         <span className="text-sm font-semibold text-ink">{a.patient_name}</span>
                         <span className="font-mono text-xs text-muted">{a.patient_mrn}</span>
+                        <span className="rounded bg-subtle px-2 py-0.5 text-[10px] font-semibold uppercase text-ink">
+                          {a.visit_type === 'FOLLOW_UP' ? 'FOLLOW-UP' : 'NEW'}
+                        </span>
                         <StatusBadge status={a.status} />
                       </div>
                       <p className="text-xs text-muted">
@@ -441,6 +449,14 @@ export default function DoctorConsolePage() {
                       >
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
                         Call In
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSlipAppt(a)}
+                        className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-brand hover:bg-subtle"
+                      >
+                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        Rx / PDF
                       </button>
                       <button
                         type="button"
@@ -465,6 +481,61 @@ export default function DoctorConsolePage() {
                           Skip
                         </button>
                       )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {completedList.length > 0 && (
+              <div className="pt-4 space-y-2.5">
+                <h3 className="text-sm font-semibold text-ink">
+                  Completed Visits &amp; Follow-Ups ({completedList.length})
+                </h3>
+                {completedList.map((a) => (
+                  <div
+                    key={a.id}
+                    className="rounded-lg border border-line bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-bold text-ink tabular">
+                          #{String(a.serial_no).padStart(2, '0')}
+                        </span>
+                        <span className="text-sm font-semibold text-ink">{a.patient_name}</span>
+                        <span className="font-mono text-xs text-muted">{a.patient_mrn}</span>
+                        <span className="rounded bg-subtle px-2 py-0.5 text-[10px] font-semibold uppercase text-ink">
+                          {a.visit_type === 'FOLLOW_UP' ? 'FOLLOW-UP' : 'NEW'}
+                        </span>
+                        <StatusBadge status={a.status} />
+                      </div>
+                      {a.rx_advice && (
+                        <p className="text-xs text-muted line-clamp-1">Rx: {a.rx_advice}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setSlipAppt(a)}
+                        className="inline-flex items-center gap-1 rounded-md bg-brand-soft border border-teal-200 px-3 py-1.5 text-xs font-semibold text-brand hover:bg-teal-100"
+                      >
+                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        Rx / PDF Slip
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTestIds([]);
+                          setLabModalPatient({
+                            id: a.patient_id,
+                            name: a.patient_name,
+                            branchId: a.branch_id,
+                          });
+                        }}
+                        className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+                      >
+                        Order Tests
+                      </button>
                     </div>
                   </div>
                 ))}
