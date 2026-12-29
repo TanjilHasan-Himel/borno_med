@@ -2,80 +2,108 @@
 
 Multi-branch healthcare & diagnostic center platform built for the **Borno Code Full Stack Developer Technical Assessment**.
 
+- **Live Web App (Vercel):** https://borno-med.vercel.app
+- **Live Backend API (Render):** https://borno-med.onrender.com
+- **API Docs (Swagger UI):** https://borno-med.vercel.app/api/docs *(OpenAPI JSON at `/api/docs.json`)*
+- **Submission Write-Up:** [docs/SUBMISSION_DOC.md](docs/SUBMISSION_DOC.md)
+
+---
+
+## Entity Relationship Diagram (ERD)
+
+*(Full schema invariants documented in [docs/ERD.md](docs/ERD.md) and `supabase/migrations/`.)*
+
+```mermaid
+erDiagram
+  branches ||--o{ users : assigns
+  branches ||--o{ doctors : hosts
+  branches ||--o{ patients : home_branch
+  branches ||--o{ appointment_slots : schedules
+  branches ||--o{ appointments : serves
+  branches ||--o{ lab_orders : processes
+  branches ||--o{ invoices : bills
+
+  users ||--o| patients : owns_portal
+  users ||--o| doctors : doctor_profile
+  users ||--o{ payment_transactions : records
+  users ||--o{ audit_logs : actor
+
+  doctors ||--o{ appointment_slots : has
+  doctors ||--o{ appointments : consults
+  doctors ||--o{ lab_orders : orders
+
+  patients ||--o{ appointments : books
+  patients ||--o{ lab_orders : undergoes
+  patients ||--o{ invoices : billed
+  patients ||--o{ notification_outbox : receives
+
+  appointment_slots ||--o| appointments : active_unique_slot
+  appointments ||--o| invoices : generates
+
+  lab_tests ||--o{ lab_orders : catalog_item
+  lab_orders ||--o| invoices : generates
+
+  invoices ||--o{ payment_transactions : append_only_ledger
+```
+
+---
+
+## Demo Credentials (Password: `Demo@1234`)
+
+| Role | Email | Password | Branch |
+|---|---|---|---|
+| **Admin** | `admin@haspataltech.demo` | `Demo@1234` | All branches (KPIs, Audit Log, Onboard Doctor) |
+| **Receptionist** | `reception@haspataltech.demo` | `Demo@1234` | Panthapath (Lookup, Walk-in, Billing, Outbox) |
+| **Doctor** | `doctor@haspataltech.demo` | `Demo@1234` | Panthapath (Live Queue, Rx PDF, Multi-test Order) |
+| **Lab Tech** | `lab@haspataltech.demo` | `Demo@1234` | Panthapath (Collect Sample, Result Presets, 409 Lock) |
+| **Pathologist** | `pathologist@haspataltech.demo` | `Demo@1234` | Panthapath (Review & Single/Batch Approve) |
+| **Patient** | `patient@haspataltech.demo` | `Demo@1234` | Panthapath (Profile QR/Barcode, Booking, Live Sample Progress, PDFs) |
+
+*(Additional seeded specialists: Pediatrics `doctor2@haspataltech.demo`, Neurology `doctor3@haspataltech.demo`, Cardiology `doctor4@haspataltech.demo`, Neurosurgeon `doctor5@haspataltech.demo`.)*
+
+---
+
 ## What It Solves (Focused High-Depth Scope)
 
 1. **Multi-branch unified patient identity** — Global `MRN` (`CB-YYYY-NNNN`) + normalized phone prevents duplicate re-registration across Panthapath, Dhanmondi, and Uttara.
 2. **Double-booking-proof appointments + atomic invoicing** — Row-level lock (`SELECT ... FOR UPDATE`) plus partial unique index (`ux_appointments_active_slot`) inside one PostgreSQL transaction.
-3. **Real-time live queue (SSE) + emergency schedule changes** — Zero-PII waiting-room TV board (`/queue`), dynamic rolling ETA, atomic bulk delay/cancel with queued patient notifications.
+3. **Real-time live queue (SSE) + emergency schedule changes** — Zero-PII waiting-room TV board (`/queue`), dynamic rolling ETA, live 5-step Patient lab progress updates (`lab_update`), atomic bulk delay/cancel with queued patient notifications.
 4. **Diagnostic lab workflow + optimistic locking + separation of duties** — `ORDERED → SAMPLE_COLLECTED → PROCESSING → PENDING_REVIEW → APPROVED`, multi-test consultation orders routed to booths (`Sample Booth 1`, `X-Ray Room 105`, `ECG Room 108`), `version` conflict protection (`409`), pathologist-only single/batch approval, draft values hidden from patients.
-5. **Append-only billing ledger, Rx slips & doctor onboarding** — Integer BDT, server-derived balances, capped discounts with reason, validated refunds, DB triggers blocking `UPDATE`/`DELETE` on `payment_transactions` and `audit_logs`, printable QR A4 Visit/Rx slips, and Admin doctor onboarding with public `/doctors/[id]` pages.
+5. **Append-only billing ledger, Rx/Lab PDFs & doctor onboarding** — Integer BDT, server-derived balances, capped discounts with reason, validated refunds, DB triggers blocking `UPDATE`/`DELETE` on `payment_transactions` and `audit_logs`, 1-click downloadable A4 PDFs with Code-39 1D Barcodes + QR codes, and Admin doctor onboarding with public `/doctors/[id]` pages.
 
 ## Tech Stack
 
-- **Frontend:** Next.js 15 (App Router, TypeScript), Tailwind CSS, `lucide-react`, `qrcode.react`
+- **Frontend:** Next.js 15 (App Router, TypeScript), Tailwind CSS, `lucide-react`, `qrcode.react`, `jsPDF`
 - **Backend:** Express.js 4 (TypeScript), Zod, `pg` (node-postgres), `bcryptjs`, `jsonwebtoken`, Swagger UI (`/api/docs`)
 - **Database:** PostgreSQL (Supabase hosted, IPv4 Session Pooler) with RLS locked down
 - **Tests:** Vitest + Supertest hitting real PostgreSQL
 
-## Project Structure
-
-```
-supabase/migrations/   # SQL schema, indexes, immutability triggers, RLS lock
-backend/               # Express TS API, SSE hub, OpenAPI docs, seed & tests
-frontend/              # Next.js App Router UI (7 routes)
-docs/                  # ERD.md, DEMO_ACCOUNTS.md, SUBMISSION_DOC.md
-```
-
 ## Local Setup
 
 1. **Configure environment files** (never commit `.env` files):
-   - Copy `backend/.env.example` → `backend/.env` and set:
-     - `DATABASE_URL` (PostgreSQL connection string; for Supabase on IPv4 networks use the **Session Pooler** URL on port `5432`)
-     - `JWT_SECRET` (32+ random characters)
-   - Copy `frontend/.env.example` → `frontend/.env.local` (defaults to `BACKEND_INTERNAL_URL=http://127.0.0.1:4000`).
-
-2. **Install dependencies:**
+   - Copy `backend/.env.example` → `backend/.env` and set `DATABASE_URL` + `JWT_SECRET`.
+   - Copy `frontend/.env.example` → `frontend/.env.local` (`BACKEND_INTERNAL_URL=http://127.0.0.1:4000`).
+2. **Install & seed:**
    ```bash
    npm --prefix backend install
    npm --prefix frontend install
-   ```
-
-3. **Apply schema & seed fictional demo data:**
-   ```bash
    npm --prefix backend run migrate
    npm --prefix backend run seed
    ```
-   *(Or push migrations via Supabase CLI: `npx supabase db push --dry-run --remote` then `npx supabase db push --remote`.)*
-
-4. **Run locally:**
+3. **Run locally:**
    ```bash
-   npm run dev:api   # http://localhost:4000  (Swagger at /api/docs)
-   npm run dev:web   # http://localhost:3000
+   npm --prefix backend run dev   # http://localhost:4000 (Swagger at /api/docs)
+   npm --prefix frontend run dev  # http://localhost:3000
    ```
 
 ## Running Automated Tests
 
-Requires `DATABASE_URL` pointing to a PostgreSQL database with the schema applied:
+Requires `DATABASE_URL` in `backend/.env` pointing to PostgreSQL with migrations applied:
 
 ```bash
 cd backend
 npm test
 ```
-
-Tests create and clean up only their own run-prefixed synthetic rows. Covered invariants:
-- 10 concurrent bookings on the same slot → `1 × 201`, `9 × 409`, 1 active DB row
-- Mid-transaction failure rolls back slot mutation cleanly
-- Lab optimistic lock (`409 VERSION_CONFLICT`), illegal transitions, self-approval block, hidden drafts
-- Billing ledger partial payment, discount cap, overpayment (`400`), over-refund (`400`)
-- Emergency schedule delay cascade & notification queueing
-- Unauthenticated `401`, cross-patient IDOR `403`, RBAC `403`, zero PII in public queue
-
-## Documentation
-
-- **API Docs (Swagger):** `/api/docs` (raw JSON at `/api/docs.json`)
-- **ERD:** [docs/ERD.md](docs/ERD.md)
-- **Demo Credentials:** [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md)
-- **Assessment Write-Up (Google Doc draft):** [docs/SUBMISSION_DOC.md](docs/SUBMISSION_DOC.md)
 
 ## Disclaimer
 

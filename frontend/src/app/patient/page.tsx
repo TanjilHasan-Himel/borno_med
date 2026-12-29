@@ -72,7 +72,6 @@ export default function PatientPortalPage() {
       setInvoices(iRes.invoices);
       setNotifications(nRes.notifications);
       if (pRes?.patient) setProfile(pRes.patient);
-      setBranchId((prev) => prev || bRes.branches[0]?.id || '');
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load portal data');
     } finally {
@@ -87,14 +86,15 @@ export default function PatientPortalPage() {
   }, [user, loadAll]);
 
   useEffect(() => {
-    if (!branchId) return;
-    void apiFetch<{ doctors: Doctor[] }>(`/api/doctors?branchId=${branchId}`)
+    if (!user || user.role !== 'PATIENT') return;
+    const qs = branchId ? `?branchId=${branchId}` : '';
+    void apiFetch<{ doctors: Doctor[] }>(`/api/doctors${qs}`)
       .then((res) => {
         setDoctors(res.doctors);
-        setDoctorId(res.doctors[0]?.id ?? '');
+        setDoctorId((prev) => (res.doctors.some((d) => d.id === prev) ? prev : (res.doctors[0]?.id ?? '')));
       })
       .catch(() => setDoctors([]));
-  }, [branchId]);
+  }, [branchId, user]);
 
   const loadSlots = useCallback(async () => {
     if (!doctorId) {
@@ -375,18 +375,19 @@ export default function PatientPortalPage() {
                 <label htmlFor="p-branch" className="block text-xs font-medium text-muted mb-1">
                   Branch
                 </label>
-                <select
-                  id="p-branch"
-                  value={branchId}
-                  onChange={(e) => setBranchId(e.target.value)}
-                  className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm"
-                >
-                  {branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+                  <select
+                    id="p-branch"
+                    value={branchId}
+                    onChange={(e) => setBranchId(e.target.value)}
+                    className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm"
+                  >
+                    <option value="">All Branches (All Specialists)</option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
               </div>
               <div>
                 <label htmlFor="p-date" className="block text-xs font-medium text-muted mb-1">
@@ -405,9 +406,20 @@ export default function PatientPortalPage() {
             </div>
 
             <div>
-              <label htmlFor="p-doctor" className="block text-xs font-medium text-muted mb-1">
-                Doctor
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="p-doctor" className="block text-xs font-medium text-muted">
+                  Doctor / Specialist
+                </label>
+                {doctorId && (
+                  <Link
+                    href={`/doctors/${doctorId}`}
+                    target="_blank"
+                    className="text-[11px] font-medium text-brand hover:underline"
+                  >
+                    View Profile &amp; QR
+                  </Link>
+                )}
+              </div>
               <select
                 id="p-doctor"
                 value={doctorId}
@@ -416,7 +428,7 @@ export default function PatientPortalPage() {
               >
                 {doctors.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.full_name} — {d.specialty} ({formatBdt(d.consultation_fee_bdt)})
+                    {d.full_name} — {d.specialty} ({d.branch_name} · {formatBdt(d.consultation_fee_bdt)})
                   </option>
                 ))}
               </select>

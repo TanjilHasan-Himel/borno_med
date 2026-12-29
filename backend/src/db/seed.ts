@@ -52,6 +52,7 @@ async function seed(): Promise<void> {
       { email: 'doctor2@haspataltech.demo', name: 'Dr. Mahmudul Hasan', role: 'DOCTOR', branch: branchIds.DHA },
       { email: 'doctor3@haspataltech.demo', name: 'Dr. Tasnim Chowdhury', role: 'DOCTOR', branch: branchIds.UTT },
       { email: 'doctor4@haspataltech.demo', name: 'Dr. Kamrul Alam', role: 'DOCTOR', branch: branchIds.PAN },
+      { email: 'doctor5@haspataltech.demo', name: 'Dr. Ashraful Karim', role: 'DOCTOR', branch: branchIds.PAN },
       { email: 'lab@haspataltech.demo', name: 'Sajid Hossain', role: 'LAB_TECH', branch: branchIds.PAN },
       { email: 'pathologist@haspataltech.demo', name: 'Dr. Shireen Akter', role: 'PATHOLOGIST', branch: branchIds.PAN },
       { email: 'patient@haspataltech.demo', name: 'Tariqul Karim', role: 'PATIENT', branch: branchIds.PAN },
@@ -76,6 +77,7 @@ async function seed(): Promise<void> {
       { email: 'doctor4@haspataltech.demo', branch: branchIds.PAN, specialty: 'Cardiology', qual: 'MBBS, MD (Cardiology)', bio: 'Non-invasive cardiology consultant specializing in ECG evaluation and preventive lipid care.', room: 'Room 302', fee: 1500, avg: 15 },
       { email: 'doctor2@haspataltech.demo', branch: branchIds.DHA, specialty: 'Pediatrics', qual: 'MBBS, DCH, FCPS', bio: 'Child health and vaccination specialist at Dhanmondi Clinic.', room: 'Room 108', fee: 1000, avg: 10 },
       { email: 'doctor3@haspataltech.demo', branch: branchIds.UTT, specialty: 'Neurology', qual: 'MBBS, MD (Neurology)', bio: 'Consultant neurologist managing migraine, stroke follow-up, and neuroimaging diagnostics.', room: 'Room 401', fee: 1600, avg: 18 },
+      { email: 'doctor5@haspataltech.demo', branch: branchIds.PAN, specialty: 'Neurosurgeon', qual: 'MBBS, MS (Neurosurgery)', bio: 'Specialist neurosurgeon for spine, cranial trauma, and neuro-diagnostic evaluations.', room: 'Room 405', fee: 1800, avg: 20 },
     ];
 
     const doctorIds: Record<string, string> = {};

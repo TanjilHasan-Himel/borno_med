@@ -22,7 +22,7 @@ import type {
   Slot,
 } from '@/lib/types';
 
-type TabKey = 'patients' | 'billing' | 'ops' | 'audit' | 'notifications';
+type TabKey = 'patients' | 'doctors' | 'billing' | 'ops' | 'audit' | 'notifications';
 
 export default function ReceptionPage() {
   const { user, loading: authLoading } = useAuth();
@@ -87,13 +87,11 @@ export default function ReceptionPage() {
 
   const loadData = useCallback(async (search = '') => {
     try {
-      const docQuery =
-        user?.role === 'RECEPTIONIST' && user.branchId ? `?branchId=${user.branchId}` : '';
       const [pRes, dRes, iRes, aRes, logRes, nRes] = await Promise.all([
         apiFetch<{ patients: Patient[] }>(
           `/api/patients${search ? `?q=${encodeURIComponent(search)}` : ''}`
         ),
-        apiFetch<{ doctors: Doctor[] }>(`/api/doctors${docQuery}`),
+        apiFetch<{ doctors: Doctor[] }>('/api/doctors'),
         apiFetch<{ invoices: Invoice[] }>('/api/invoices'),
         apiFetch<{ totals: Record<string, number>; branches: BranchAnalytics[] }>(
           '/api/analytics/summary'
@@ -364,6 +362,7 @@ export default function ReceptionPage() {
           {(
             [
               ['patients', 'Patients & Walk-In'],
+              ['doctors', `Doctors (${doctors.length})`],
               ['billing', `Billing (${invoices.length})`],
               ['ops', 'Branch KPIs'],
               ['audit', 'Audit Log'],
@@ -634,6 +633,202 @@ export default function ReceptionPage() {
             </tbody>
           </table>
         </div>
+      ) : tab === 'doctors' ? (
+        <div className="space-y-6">
+          {user.role === 'ADMIN' ? (
+            <form
+              onSubmit={(e) => void handleOnboardDoctor(e)}
+              className="rounded-lg border border-line bg-surface p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink inline-flex items-center gap-2">
+                    <Stethoscope className="h-4 w-4 text-brand" aria-hidden="true" />
+                    Onboard New Doctor / Specialist
+                  </h2>
+                  <p className="text-xs text-muted mt-0.5">
+                    Creates doctor account, shareable public profile (/doctors/[id]), and initial slots across today &amp; tomorrow.
+                  </p>
+                </div>
+                {createdDocLink && (
+                  <Link
+                    href={createdDocLink}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-brand/30 bg-brand-subtle px-3 py-1.5 text-xs font-medium text-brand hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    Open Public Profile ({createdDocLink})
+                  </Link>
+                )}
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label htmlFor="docName" className="block text-xs font-medium text-ink mb-1">Full Name</label>
+                  <input
+                    id="docName"
+                    required
+                    value={docName}
+                    onChange={(e) => setDocName(e.target.value)}
+                    placeholder="Dr. Ashraful Karim"
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docEmail" className="block text-xs font-medium text-ink mb-1">Login Email</label>
+                  <input
+                    id="docEmail"
+                    type="email"
+                    required
+                    value={docEmail}
+                    onChange={(e) => setDocEmail(e.target.value)}
+                    placeholder="neuro@bddiagnostic.demo"
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docBranch" className="block text-xs font-medium text-ink mb-1">Branch</label>
+                  <select
+                    id="docBranch"
+                    required
+                    value={docBranchId}
+                    onChange={(e) => setDocBranchId(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm bg-surface"
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="docSpec" className="block text-xs font-medium text-ink mb-1">Specialty</label>
+                  <input
+                    id="docSpec"
+                    list="specialtySuggestions"
+                    required
+                    value={docSpecialty}
+                    onChange={(e) => setDocSpecialty(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                  <datalist id="specialtySuggestions">
+                    <option value="Neurosurgeon" />
+                    <option value="Neurology" />
+                    <option value="Cardiology" />
+                    <option value="Internal Medicine" />
+                    <option value="Pediatrics" />
+                    <option value="Orthopedics" />
+                    <option value="Gynecology" />
+                  </datalist>
+                </div>
+                <div>
+                  <label htmlFor="docQuals" className="block text-xs font-medium text-ink mb-1">Qualifications</label>
+                  <input
+                    id="docQuals"
+                    required
+                    value={docQuals}
+                    onChange={(e) => setDocQuals(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docRoom" className="block text-xs font-medium text-ink mb-1">Chamber Room</label>
+                  <input
+                    id="docRoom"
+                    required
+                    value={docRoom}
+                    onChange={(e) => setDocRoom(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docFee" className="block text-xs font-medium text-ink mb-1">Fee (BDT)</label>
+                  <input
+                    id="docFee"
+                    type="number"
+                    min={100}
+                    required
+                    value={docFee}
+                    onChange={(e) => setDocFee(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docPass" className="block text-xs font-medium text-ink mb-1">Initial Password</label>
+                  <input
+                    id="docPass"
+                    type="text"
+                    required
+                    minLength={8}
+                    value={docPassword}
+                    onChange={(e) => setDocPassword(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <label htmlFor="docBio" className="block text-xs font-medium text-ink mb-1">Clinical Bio (optional)</label>
+                  <input
+                    id="docBio"
+                    value={docBio}
+                    onChange={(e) => setDocBio(e.target.value)}
+                    placeholder="Senior consultant specializing in neurosurgery and spine care."
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  Onboard Doctor
+                </button>
+              </div>
+            </form>
+          ) : (
+            <p className="text-xs text-muted rounded-lg border border-line bg-surface px-4 py-3">
+              Specialist directory across all branches. Sign in as <strong>Admin</strong> (`admin@haspataltech.demo`) to onboard new doctors.
+            </p>
+          )}
+
+          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-subtle border-b border-line text-xs uppercase text-muted">
+                <tr>
+                  <th className="px-4 py-3">Doctor</th>
+                  <th className="px-4 py-3">Specialty</th>
+                  <th className="px-4 py-3">Branch &amp; Room</th>
+                  <th className="px-4 py-3 text-right">Fee</th>
+                  <th className="px-4 py-3 text-right">Public Profile</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {doctors.map((d) => (
+                  <tr key={d.id}>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-ink">{d.full_name}</p>
+                      {d.qualifications && <p className="text-xs text-muted">{d.qualifications}</p>}
+                    </td>
+                    <td className="px-4 py-3 text-ink">{d.specialty}</td>
+                    <td className="px-4 py-3 text-muted">{d.branch_name} · {d.room_no}</td>
+                    <td className="px-4 py-3 font-mono text-right tabular">{formatBdt(d.consultation_fee_bdt)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/doctors/${d.id}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 text-xs font-medium text-brand hover:border-brand"
+                      >
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        Profile &amp; QR
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       ) : tab === 'ops' ? (
         <div className="space-y-5">
           {totals && (
@@ -688,149 +883,6 @@ export default function ReceptionPage() {
               </tbody>
             </table>
           </div>
-
-          {user.role === 'ADMIN' && (
-            <form
-              onSubmit={(e) => void handleOnboardDoctor(e)}
-              className="rounded-lg border border-line bg-surface p-5 space-y-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-semibold text-ink inline-flex items-center gap-2">
-                    <Stethoscope className="h-4 w-4 text-brand" aria-hidden="true" />
-                    Onboard New Doctor
-                  </h2>
-                  <p className="text-xs text-muted mt-0.5">
-                    Creates doctor login, public shareable profile page, and initial open consultation slots.
-                  </p>
-                </div>
-                {createdDocLink && (
-                  <Link
-                    href={createdDocLink}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-brand/30 bg-brand-subtle px-3 py-1.5 text-xs font-medium text-brand hover:underline"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    Open Public Profile ({createdDocLink})
-                  </Link>
-                )}
-              </div>
-
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label htmlFor="docName" className="block text-xs font-medium text-ink mb-1">Full Name</label>
-                  <input
-                    id="docName"
-                    required
-                    value={docName}
-                    onChange={(e) => setDocName(e.target.value)}
-                    placeholder="Dr. Farhana Rahman"
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="docEmail" className="block text-xs font-medium text-ink mb-1">Login Email</label>
-                  <input
-                    id="docEmail"
-                    type="email"
-                    required
-                    value={docEmail}
-                    onChange={(e) => setDocEmail(e.target.value)}
-                    placeholder="farhana@bddiagnostic.demo"
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="docBranch" className="block text-xs font-medium text-ink mb-1">Branch</label>
-                  <select
-                    id="docBranch"
-                    required
-                    value={docBranchId}
-                    onChange={(e) => setDocBranchId(e.target.value)}
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm bg-surface"
-                  >
-                    {branches.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name} ({b.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="docSpec" className="block text-xs font-medium text-ink mb-1">Specialty</label>
-                  <input
-                    id="docSpec"
-                    required
-                    value={docSpecialty}
-                    onChange={(e) => setDocSpecialty(e.target.value)}
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="docQuals" className="block text-xs font-medium text-ink mb-1">Qualifications</label>
-                  <input
-                    id="docQuals"
-                    required
-                    value={docQuals}
-                    onChange={(e) => setDocQuals(e.target.value)}
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="docRoom" className="block text-xs font-medium text-ink mb-1">Chamber Room</label>
-                  <input
-                    id="docRoom"
-                    required
-                    value={docRoom}
-                    onChange={(e) => setDocRoom(e.target.value)}
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="docFee" className="block text-xs font-medium text-ink mb-1">Fee (BDT)</label>
-                  <input
-                    id="docFee"
-                    type="number"
-                    min={100}
-                    required
-                    value={docFee}
-                    onChange={(e) => setDocFee(e.target.value)}
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="docPass" className="block text-xs font-medium text-ink mb-1">Initial Password</label>
-                  <input
-                    id="docPass"
-                    type="text"
-                    required
-                    minLength={8}
-                    value={docPassword}
-                    onChange={(e) => setDocPassword(e.target.value)}
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="flex-1 min-w-[240px]">
-                  <label htmlFor="docBio" className="block text-xs font-medium text-ink mb-1">Clinical Bio (optional)</label>
-                  <input
-                    id="docBio"
-                    value={docBio}
-                    onChange={(e) => setDocBio(e.target.value)}
-                    placeholder="Senior consultant specializing in internal medicine and metabolic care."
-                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
-                >
-                  <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  Onboard Doctor
-                </button>
-              </div>
-            </form>
-          )}
         </div>
       ) : tab === 'audit' ? (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
