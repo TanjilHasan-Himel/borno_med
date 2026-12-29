@@ -49,8 +49,8 @@ const COPY = {
     branchesTitle: 'Dhaka diagnostic branches',
     liveLabel: 'Live',
     standbyLabel: 'Standby',
-    footerSub: 'Hospital & Diagnostics',
-    footerNote: 'হাসপাতাল টেক · Fictional patient data for technical assessment.',
+    footerSub: 'BD Diagnostic Center',
+    footerNote: 'BD Diagnostic Center · Fictional patient data for technical assessment.',
   },
   bn: {
     navQueue: 'লাইভ সিরিয়াল',
@@ -90,8 +90,8 @@ const COPY = {
     branchesTitle: 'আমাদের ঢাকা শাখাসমূহ',
     liveLabel: 'লাইভ',
     standbyLabel: 'অপেক্ষমাণ',
-    footerSub: 'ডায়াগনস্টিক ও কেয়ার',
-    footerNote: 'হাসপাতাল টেক · কারিগরি মূল্যায়নের জন্য কাল্পনিক রোগীর তথ্য ব্যবহৃত।',
+    footerSub: 'বিডি ডায়াগনস্টিক সেন্টার',
+    footerNote: 'বিডি ডায়াগনস্টিক সেন্টার · কারিগরি মূল্যায়নের জন্য কাল্পনিক রোগীর তথ্য ব্যবহৃত।',
   },
 } as const;
 
@@ -153,7 +153,7 @@ export default function HomePage() {
       {/* Plain editorial header — no floating pills, no blur chrome, no gradients */}
       <header className="sticky top-0 z-30 bg-canvas border-b border-line">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
-          <Link href="/" aria-label="হাসপাতাল টেক Home">
+          <Link href="/" aria-label="BD Diagnostic Center Home">
             <BrandLogo />
           </Link>
 
@@ -305,7 +305,12 @@ export default function HomePage() {
                   {doctors.map((doc) => (
                     <tr key={doc.doctorId}>
                       <td className="py-4 pr-4">
-                        <p className="font-semibold text-ink">{doc.doctorName}</p>
+                        <Link
+                          href={`/doctors/${doc.doctorId}`}
+                          className="font-semibold text-ink hover:text-brand underline decoration-line underline-offset-4"
+                        >
+                          {doc.doctorName}
+                        </Link>
                         <p className="text-xs text-muted">{doc.specialty}</p>
                       </td>
                       <td className="py-4 px-4 text-muted">

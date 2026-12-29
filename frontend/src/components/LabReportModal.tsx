@@ -35,7 +35,7 @@ export function LabReportModal({
 
         <header className="border-b-2 border-ink pb-4 flex items-start justify-between gap-4">
           <div>
-            <BrandLogo subtitle={`Department of ${report.department}`} />
+            <BrandLogo subtitle={`BD Diagnostic Center · ${report.department}`} />
             <p className="text-xs text-muted mt-1.5">
               {report.branch_name}
               {report.branch_address ? ` · ${report.branch_address}` : ''}

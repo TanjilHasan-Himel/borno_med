@@ -102,7 +102,7 @@ export default function PublicQueuePage() {
       <header className="border-b border-line bg-surface">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
-            <Link href="/" aria-label="হাসপাতাল টেক Home">
+            <Link href="/" aria-label="BD Diagnostic Center Home">
               <BrandLogo compact />
             </Link>
             <h1 className="text-base sm:text-lg font-semibold text-ink truncate">
@@ -268,7 +268,7 @@ export default function PublicQueuePage() {
       </main>
 
       <footer className="border-t border-line px-5 sm:px-8 py-4 flex items-center justify-between text-xs text-muted">
-        <span>হাসপাতাল টেক · Public display hides all patient names and phone numbers</span>
+        <span>BD Diagnostic Center · Public display hides all patient names and phone numbers</span>
         <span className="font-mono tabular">
           {updatedAt ? `Synced ${new Date(updatedAt).toLocaleTimeString()}` : 'Standby'}
         </span>

@@ -1,6 +1,17 @@
 'use client';
 
-import { AlertTriangle, CheckCircle2, FlaskConical, Play, Printer, RefreshCw, SkipForward, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ExternalLink,
+  FlaskConical,
+  Play,
+  Printer,
+  RefreshCw,
+  SkipForward,
+  X,
+} from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
@@ -11,7 +22,7 @@ import { VisitSlipModal } from '@/components/VisitSlipModal';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { formatBdt, formatTime, todayIso } from '@/lib/format';
-import type { Appointment, Doctor, LabTest } from '@/lib/types';
+import type { Appointment, Doctor, LabOrder, LabTest } from '@/lib/types';
 
 export default function DoctorConsolePage() {
   const { user, loading: authLoading } = useAuth();
@@ -20,19 +31,25 @@ export default function DoctorConsolePage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [tests, setTests] = useState<LabTest[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [labOrders, setLabOrders] = useState<LabOrder[]>([]);
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [conflictMsg, setConflictMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const [rxAdvice, setRxAdvice] = useState('');
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [shiftMode, setShiftMode] = useState<'DELAY' | 'CANCEL'>('DELAY');
   const [delayMinutes, setDelayMinutes] = useState(30);
   const [shiftReason, setShiftReason] = useState('');
 
-  const [labModalPatient, setLabModalPatient] = useState<{ id: string; name: string } | null>(null);
-  const [selectedTestId, setSelectedTestId] = useState('');
+  const [labModalPatient, setLabModalPatient] = useState<{
+    id: string;
+    name: string;
+    branchId: string;
+  } | null>(null);
+  const [selectedTestIds, setSelectedTestIds] = useState<string[]>([]);
   const [slipAppt, setSlipAppt] = useState<Appointment | null>(null);
 
   useEffect(() => {
@@ -47,15 +64,18 @@ export default function DoctorConsolePage() {
       const today = todayIso();
       const docQuery =
         user.role === 'ADMIN' && selectedDoctorId ? `&doctorId=${selectedDoctorId}` : '';
-      const [aRes, tRes, dRes] = await Promise.all([
+      const [aRes, tRes, dRes, lRes] = await Promise.all([
         apiFetch<{ appointments: Appointment[] }>(`/api/appointments?date=${today}${docQuery}`),
         apiFetch<{ tests: LabTest[] }>('/api/lab-tests'),
         apiFetch<{ doctors: Doctor[] }>('/api/doctors'),
+        apiFetch<{ labOrders: LabOrder[] }>('/api/lab-orders'),
       ]);
       setAppointments(aRes.appointments);
       setTests(tRes.tests);
       setDoctors(dRes.doctors);
-      if (!selectedTestId && tRes.tests[0]) setSelectedTestId(tRes.tests[0].id);
+      setLabOrders(lRes.labOrders);
+      const currentConsult = aRes.appointments.find((a) => a.status === 'IN_CONSULT');
+      setRxAdvice(currentConsult?.rx_advice || '');
       if (user.role === 'DOCTOR' && user.doctorId) {
         setSelectedDoctorId(user.doctorId);
       } else if (!selectedDoctorId && dRes.doctors[0]) {
@@ -66,7 +86,7 @@ export default function DoctorConsolePage() {
     } finally {
       setLoading(false);
     }
-  }, [user, selectedDoctorId, selectedTestId]);
+  }, [user, selectedDoctorId]);
 
   useEffect(() => {
     if (user && ['DOCTOR', 'ADMIN'].includes(user.role)) {
@@ -74,16 +94,24 @@ export default function DoctorConsolePage() {
     }
   }, [user, loadData]);
 
-  const updateStatus = async (appt: Appointment, status: string) => {
+  const updateStatus = async (appt: Appointment, status?: string, includeRx = false) => {
     setErrorMsg(null);
     setConflictMsg(null);
     setSuccessMsg(null);
     try {
       await apiFetch(`/api/appointments/${appt.id}/status`, {
         method: 'PATCH',
-        body: JSON.stringify({ status, expectedVersion: appt.version }),
+        body: JSON.stringify({
+          status,
+          rxAdvice: includeRx && rxAdvice.trim() ? rxAdvice.trim() : undefined,
+          expectedVersion: appt.version,
+        }),
       });
-      setSuccessMsg(`Serial #${appt.serial_no} marked ${status.replace('_', ' ')}. Live board updated.`);
+      setSuccessMsg(
+        status
+          ? `Serial #${appt.serial_no} marked ${status.replace('_', ' ')}. Live board updated.`
+          : `Saved Rx & clinical advice for Serial #${appt.serial_no}.`
+      );
       await loadData();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -125,31 +153,34 @@ export default function DoctorConsolePage() {
     }
   };
 
-  const activeDoc = doctors.find((d) => d.id === selectedDoctorId);
+  const toggleTestId = (id: string) => {
+    setSelectedTestIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const handleOrderLab = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!labModalPatient || !selectedTestId) return;
+    if (!labModalPatient || selectedTestIds.length === 0) return;
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const res = await apiFetch<{ order: { order_no: string }; invoice: { invoice_no: string } }>(
-        '/api/lab-orders',
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            patientId: labModalPatient.id,
-            testId: selectedTestId,
-            ...(activeDoc?.branch_id ? { branchId: activeDoc.branch_id } : {}),
-          }),
-        }
-      );
+      const res = await apiFetch<{ orders: Array<{ order_no: string }> }>('/api/lab-orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          patientId: labModalPatient.id,
+          testIds: selectedTestIds,
+          branchId: labModalPatient.branchId,
+        }),
+      });
       setSuccessMsg(
-        `Lab order ${res.order.order_no} created with invoice ${res.invoice.invoice_no}.`
+        `Created ${res.orders.length} diagnostic order(s) & invoice(s) for ${labModalPatient.name}.`
       );
       setLabModalPatient(null);
+      setSelectedTestIds([]);
+      await loadData();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Failed to order test');
+      setErrorMsg(err instanceof ApiError ? err.message : 'Failed to order test(s)');
     }
   };
 
@@ -157,21 +188,28 @@ export default function DoctorConsolePage() {
     return (
       <AppShell title="Doctor Console">
         <SkeletonRows count={3} />
-        {slipAppt && <VisitSlipModal appointment={slipAppt} onClose={() => setSlipAppt(null)} />}
-    </AppShell>
+      </AppShell>
     );
   }
 
+  const activeDoc = doctors.find((d) => d.id === selectedDoctorId);
   const inConsult = appointments.find((a) => a.status === 'IN_CONSULT');
   const queueList = appointments.filter((a) =>
     ['WAITING', 'BOOKED', 'DELAYED', 'SKIPPED'].includes(a.status)
   );
   const completedList = appointments.filter((a) => a.status === 'COMPLETED');
+  const selectedTotal = tests
+    .filter((t) => selectedTestIds.includes(t.id))
+    .reduce((sum, t) => sum + t.price_bdt, 0);
 
   return (
     <AppShell
       title="Doctor Queue Console"
-      subtitle={activeDoc ? `${activeDoc.full_name} · ${activeDoc.branch_name} · ${activeDoc.room_no}` : 'Manage live patient serials'}
+      subtitle={
+        activeDoc
+          ? `${activeDoc.full_name} · ${activeDoc.branch_name} · ${activeDoc.room_no}`
+          : 'Manage live patient serials'
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -197,6 +235,16 @@ export default function DoctorConsolePage() {
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Refresh
           </button>
+          {selectedDoctorId && (
+            <Link
+              href={`/doctors/${selectedDoctorId}`}
+              target="_blank"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-brand hover:bg-subtle"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              Shareable Profile &amp; QR
+            </Link>
+          )}
         </div>
 
         <button
@@ -228,7 +276,6 @@ export default function DoctorConsolePage() {
         <SkeletonRows count={4} />
       ) : (
         <div className="grid lg:grid-cols-12 gap-6">
-          {/* Active Patient Card */}
           <section className="lg:col-span-5 rounded-lg border border-line bg-surface p-5 space-y-4 h-fit">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-brand">
@@ -246,36 +293,78 @@ export default function DoctorConsolePage() {
                   <div className="min-w-0">
                     <h2 className="text-lg font-bold text-ink truncate">{inConsult.patient_name}</h2>
                     <p className="text-xs font-mono text-muted">
-                      {inConsult.patient_mrn} · {inConsult.visit_type === 'FOLLOW_UP' ? 'FOLLOW-UP' : 'NEW'} ·{' '}
+                      {inConsult.patient_mrn} ·{' '}
+                      {inConsult.visit_type === 'FOLLOW_UP' ? 'FOLLOW-UP' : 'NEW'} ·{' '}
                       {inConsult.patient_age ?? '—'}y {inConsult.patient_blood_group ?? ''}
                     </p>
                   </div>
                 </div>
                 <div className="grid grid-cols-4 gap-2 bg-subtle p-2.5 text-center text-xs">
-                  <div><p className="text-[10px] text-muted">BP</p><p className="font-semibold tabular">{inConsult.bp_reading || '—'}</p></div>
-                  <div><p className="text-[10px] text-muted">Pulse</p><p className="font-semibold tabular">{inConsult.pulse_bpm || '—'}</p></div>
-                  <div><p className="text-[10px] text-muted">Weight</p><p className="font-semibold tabular">{inConsult.weight_kg ? `${inConsult.weight_kg}kg` : '—'}</p></div>
-                  <div><p className="text-[10px] text-muted">Temp</p><p className="font-semibold tabular">{inConsult.temp_f ? `${inConsult.temp_f}°F` : '—'}</p></div>
+                  <div>
+                    <p className="text-[10px] text-muted">BP</p>
+                    <p className="font-semibold tabular">{inConsult.bp_reading || '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted">Pulse</p>
+                    <p className="font-semibold tabular">{inConsult.pulse_bpm || '—'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted">Weight</p>
+                    <p className="font-semibold tabular">
+                      {inConsult.weight_kg ? `${inConsult.weight_kg}kg` : '—'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted">Temp</p>
+                    <p className="font-semibold tabular">
+                      {inConsult.temp_f ? `${inConsult.temp_f}°F` : '—'}
+                    </p>
+                  </div>
                 </div>
                 {inConsult.patient_allergies && (
-                  <p className="text-xs text-rose-800">Allergies: <strong>{inConsult.patient_allergies}</strong></p>
+                  <p className="text-xs text-rose-800">
+                    Allergies: <strong>{inConsult.patient_allergies}</strong>
+                  </p>
                 )}
                 <p className="text-sm text-muted">
                   Reason: <span className="text-ink">{inConsult.reason || 'General consultation'}</span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSlipAppt(inConsult)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline"
-                >
-                  <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                  Print Visit Slip
-                </button>
+
+                <div>
+                  <label htmlFor="rxAdvice" className="block text-xs font-medium text-ink mb-1">
+                    Clinical Advice / Rx Notes (prints on A4 sheet)
+                  </label>
+                  <textarea
+                    id="rxAdvice"
+                    rows={3}
+                    value={rxAdvice}
+                    onChange={(e) => setRxAdvice(e.target.value)}
+                    placeholder="e.g. Tab. Napa 500mg (1+0+1) for 5 days, hydrate well, review after CBC."
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                  <div className="mt-1.5 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setSlipAppt(inConsult)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline"
+                    >
+                      <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                      Print A4 Visit &amp; Rx Slip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void updateStatus(inConsult, undefined, true)}
+                      className="text-xs font-semibold text-ink underline hover:text-brand"
+                    >
+                      Save Rx Only
+                    </button>
+                  </div>
+                </div>
 
                 <div className="grid sm:grid-cols-2 gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => void updateStatus(inConsult, 'COMPLETED')}
+                    onClick={() => void updateStatus(inConsult, 'COMPLETED', true)}
                     className="inline-flex items-center justify-center gap-1.5 rounded-md bg-brand px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
                   >
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -293,16 +382,18 @@ export default function DoctorConsolePage() {
 
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    setSelectedTestIds([]);
                     setLabModalPatient({
                       id: inConsult.patient_id,
                       name: inConsult.patient_name,
-                    })
-                  }
+                      branchId: inConsult.branch_id,
+                    });
+                  }}
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-md border border-teal-200 bg-brand-soft px-3.5 py-2 text-sm font-medium text-brand hover:bg-teal-100"
                 >
                   <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                  Order Diagnostic Test
+                  Order Diagnostic Tests (Multi-Select)
                 </button>
               </div>
             ) : (
@@ -313,17 +404,13 @@ export default function DoctorConsolePage() {
             )}
           </section>
 
-          {/* Upcoming Queue */}
           <section className="lg:col-span-7 space-y-4">
             <h2 className="text-base font-semibold text-ink">
               Today&apos;s Queue ({queueList.length} pending · {completedList.length} completed)
             </h2>
 
             {queueList.length === 0 ? (
-              <EmptyState
-                title="Queue is clear"
-                description="No pending patients left for today."
-              />
+              <EmptyState title="Queue is clear" description="No pending patients left for today." />
             ) : (
               <div className="space-y-2.5">
                 {queueList.map((a) => (
@@ -357,12 +444,17 @@ export default function DoctorConsolePage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() =>
-                          setLabModalPatient({ id: a.patient_id, name: a.patient_name })
-                        }
+                        onClick={() => {
+                          setSelectedTestIds([]);
+                          setLabModalPatient({
+                            id: a.patient_id,
+                            name: a.patient_name,
+                            branchId: a.branch_id,
+                          });
+                        }}
                         className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
                       >
-                        Lab Test
+                        Order Tests
                       </button>
                       {a.status !== 'SKIPPED' && (
                         <button
@@ -406,9 +498,7 @@ export default function DoctorConsolePage() {
               </button>
             </div>
             <p className="text-xs text-muted">
-              Runs in one database transaction: shifts/cancels remaining slots today, writes audit
-              log, broadcasts SSE banner to the waiting room TV, and queues SMS/in-app alerts for
-              every affected patient.
+              Shifts or cancels remaining appointments today and queues patient notifications atomically.
             </p>
             <div className="grid grid-cols-2 gap-2">
               {(['DELAY', 'CANCEL'] as const).map((m) => (
@@ -456,7 +546,7 @@ export default function DoctorConsolePage() {
                 rows={3}
                 value={shiftReason}
                 onChange={(e) => setShiftReason(e.target.value)}
-                placeholder="e.g. Emergency ward round at nearby hospital"
+                placeholder="e.g. Emergency ward round"
                 className="w-full rounded-md border border-line px-3 py-2 text-sm"
               />
             </div>
@@ -479,22 +569,27 @@ export default function DoctorConsolePage() {
         </div>
       )}
 
-      {/* Order Lab Test Modal */}
+      {/* Multi-Select Diagnostic Tests Modal */}
       {labModalPatient && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Order diagnostic test"
+          aria-label="Order diagnostic tests"
           className="fixed inset-0 z-50 bg-black/35 flex items-center justify-center p-4"
         >
           <form
             onSubmit={(e) => void handleOrderLab(e)}
-            className="w-full max-w-md rounded-lg border border-line bg-surface p-6 space-y-4"
+            className="w-full max-w-lg rounded-lg border border-line bg-surface p-6 space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-ink">
-                Order Lab Test · {labModalPatient.name}
-              </h2>
+              <div>
+                <h2 className="text-base font-bold text-ink">
+                  Order Diagnostic Tests · {labModalPatient.name}
+                </h2>
+                <p className="text-xs text-muted">
+                  Each selected test routes to its department booth and creates an invoice.
+                </p>
+              </div>
               <button
                 type="button"
                 aria-label="Close modal"
@@ -504,42 +599,74 @@ export default function DoctorConsolePage() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div>
-              <label htmlFor="labTestSelect" className="block text-xs font-medium text-ink mb-1">
-                Select test (auto-creates invoice)
-              </label>
-              <select
-                id="labTestSelect"
-                value={selectedTestId}
-                onChange={(e) => setSelectedTestId(e.target.value)}
-                className="w-full rounded-md border border-line px-3 py-2 text-sm"
-              >
-                {tests.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.code}) — {formatBdt(t.price_bdt)}
-                  </option>
-                ))}
-              </select>
+
+            <div className="divide-y divide-line border border-line rounded-md max-h-72 overflow-y-auto">
+              {tests.map((t) => {
+                const checked = selectedTestIds.includes(t.id);
+                return (
+                  <label
+                    key={t.id}
+                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer text-sm ${
+                      checked ? 'bg-brand-soft/50' : 'hover:bg-subtle/60'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleTestId(t.id)}
+                        className="h-4 w-4 accent-[#0C4E46]"
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-medium text-ink truncate">
+                          {t.name} ({t.code})
+                        </span>
+                        <span className="block text-[11px] text-muted">
+                          {t.department} · {t.room_label || 'Sample Booth 1'}
+                        </span>
+                      </span>
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-ink tabular shrink-0">
+                      {formatBdt(t.price_bdt)}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setLabModalPatient(null)}
-                className="rounded-md border border-line px-3.5 py-2 text-sm text-muted"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-md bg-brand px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
-              >
-                Create Order &amp; Invoice
-              </button>
+
+            <div className="flex items-center justify-between pt-2 border-t border-line">
+              <div className="text-xs text-muted">
+                Selected: <strong className="text-ink">{selectedTestIds.length}</strong> · Total:{' '}
+                <strong className="font-mono text-ink tabular">{formatBdt(selectedTotal)}</strong>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLabModalPatient(null)}
+                  className="rounded-md border border-line px-3.5 py-2 text-sm text-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={selectedTestIds.length === 0}
+                  className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+                >
+                  Order &amp; Invoice ({selectedTestIds.length})
+                </button>
+              </div>
             </div>
           </form>
         </div>
       )}
-      {slipAppt && <VisitSlipModal appointment={slipAppt} onClose={() => setSlipAppt(null)} />}
+
+      {slipAppt && (
+        <VisitSlipModal
+          appointment={slipAppt}
+          labOrders={labOrders}
+          onClose={() => setSlipAppt(null)}
+        />
+      )}
     </AppShell>
   );
 }

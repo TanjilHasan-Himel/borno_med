@@ -19,8 +19,8 @@ export function BrandLogo({ compact = false, subtitle }: BrandLogoProps) {
       </svg>
       {!compact && (
         <span className="leading-none whitespace-nowrap">
-          <span className="block text-[17px] font-bold tracking-normal text-ink font-bn whitespace-nowrap">
-            হাসপাতাল টেক
+          <span className="block text-[16px] font-bold tracking-normal text-ink font-bn whitespace-nowrap">
+            বিডি ডায়াগনস্টিক
           </span>
           {subtitle && (
             <span className="hidden sm:block text-[11px] font-normal text-muted mt-0.5 whitespace-nowrap">

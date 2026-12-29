@@ -621,7 +621,13 @@ export default function PatientPortalPage() {
         </div>
       )}
 
-      {slipAppt && <VisitSlipModal appointment={slipAppt} onClose={() => setSlipAppt(null)} />}
+      {slipAppt && (
+        <VisitSlipModal
+          appointment={slipAppt}
+          labOrders={reports}
+          onClose={() => setSlipAppt(null)}
+        />
+      )}
       {openReport && <LabReportModal report={openReport} onClose={() => setOpenReport(null)} />}
     </AppShell>
   );

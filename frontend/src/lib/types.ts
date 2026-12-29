@@ -31,6 +31,8 @@ export interface Doctor {
   id: string;
   full_name: string;
   specialty: string;
+  qualifications?: string;
+  bio?: string | null;
   room_no: string;
   consultation_fee_bdt: number;
   avg_consult_min: number;
@@ -38,6 +40,8 @@ export interface Doctor {
   branch_id: string;
   branch_name: string;
   branch_code?: string;
+  branch_address?: string;
+  branch_phone?: string;
 }
 
 export interface Slot {
@@ -101,6 +105,7 @@ export interface Appointment {
   status: string;
   reason: string | null;
   notes: string | null;
+  rx_advice?: string | null;
   visit_type?: 'NEW' | 'FOLLOW_UP';
   bp_reading?: string | null;
   pulse_bpm?: number | null;
@@ -139,6 +144,7 @@ export interface LabTest {
   code: string;
   name: string;
   department: string;
+  room_label?: string;
   price_bdt: number;
   unit: string | null;
   reference_range: string | null;
@@ -162,6 +168,7 @@ export interface LabOrder {
   test_code: string;
   test_name: string;
   department: string;
+  room_label?: string;
   unit: string | null;
   reference_range: string | null;
   price_bdt: number;

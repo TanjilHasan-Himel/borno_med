@@ -1,6 +1,7 @@
 'use client';
 
-import { CheckCircle2, RefreshCw, Search, Send, UserPlus, X } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Mail, MessageSquare, RefreshCw, Search, Send, Stethoscope, UserPlus, X } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
@@ -61,6 +62,18 @@ export default function ReceptionPage() {
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
 
+  // Admin doctor onboarding
+  const [docName, setDocName] = useState('');
+  const [docEmail, setDocEmail] = useState('');
+  const [docPassword, setDocPassword] = useState('Demo@1234');
+  const [docBranchId, setDocBranchId] = useState('');
+  const [docSpecialty, setDocSpecialty] = useState('Medicine');
+  const [docQuals, setDocQuals] = useState('MBBS, FCPS');
+  const [docRoom, setDocRoom] = useState('Room 204');
+  const [docFee, setDocFee] = useState('900');
+  const [docBio, setDocBio] = useState('');
+  const [createdDocLink, setCreatedDocLink] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [conflictMsg, setConflictMsg] = useState<string | null>(null);
@@ -96,6 +109,7 @@ export default function ReceptionPage() {
       setInvoices(iRes.invoices);
       setTotals(aRes.totals);
       setBranches(aRes.branches);
+      setDocBranchId((prev) => prev || (aRes.branches[0]?.id ?? ''));
       setAuditLogs(logRes.auditLogs);
       setNotifications(nRes.notifications);
     } catch (err) {
@@ -298,6 +312,37 @@ export default function ReceptionPage() {
       await loadData();
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Outbox processing failed');
+    }
+  };
+
+  const handleOnboardDoctor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setCreatedDocLink(null);
+    try {
+      const res = await apiFetch<{ doctor: Doctor; profilePath: string }>('/api/doctors', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: docName,
+          email: docEmail,
+          password: docPassword,
+          branchId: docBranchId,
+          specialty: docSpecialty,
+          qualifications: docQuals,
+          roomNo: docRoom,
+          consultationFeeBdt: Number(docFee),
+          bio: docBio || undefined,
+        }),
+      });
+      setCreatedDocLink(res.profilePath);
+      setSuccessMsg(`Onboarded ${res.doctor.full_name} with initial slots.`);
+      setDocName('');
+      setDocEmail('');
+      setDocBio('');
+      await loadData(queryText);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Doctor onboarding failed');
     }
   };
 
@@ -643,6 +688,149 @@ export default function ReceptionPage() {
               </tbody>
             </table>
           </div>
+
+          {user.role === 'ADMIN' && (
+            <form
+              onSubmit={(e) => void handleOnboardDoctor(e)}
+              className="rounded-lg border border-line bg-surface p-5 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-ink inline-flex items-center gap-2">
+                    <Stethoscope className="h-4 w-4 text-brand" aria-hidden="true" />
+                    Onboard New Doctor
+                  </h2>
+                  <p className="text-xs text-muted mt-0.5">
+                    Creates doctor login, public shareable profile page, and initial open consultation slots.
+                  </p>
+                </div>
+                {createdDocLink && (
+                  <Link
+                    href={createdDocLink}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-brand/30 bg-brand-subtle px-3 py-1.5 text-xs font-medium text-brand hover:underline"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    Open Public Profile ({createdDocLink})
+                  </Link>
+                )}
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label htmlFor="docName" className="block text-xs font-medium text-ink mb-1">Full Name</label>
+                  <input
+                    id="docName"
+                    required
+                    value={docName}
+                    onChange={(e) => setDocName(e.target.value)}
+                    placeholder="Dr. Farhana Rahman"
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docEmail" className="block text-xs font-medium text-ink mb-1">Login Email</label>
+                  <input
+                    id="docEmail"
+                    type="email"
+                    required
+                    value={docEmail}
+                    onChange={(e) => setDocEmail(e.target.value)}
+                    placeholder="farhana@bddiagnostic.demo"
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docBranch" className="block text-xs font-medium text-ink mb-1">Branch</label>
+                  <select
+                    id="docBranch"
+                    required
+                    value={docBranchId}
+                    onChange={(e) => setDocBranchId(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm bg-surface"
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="docSpec" className="block text-xs font-medium text-ink mb-1">Specialty</label>
+                  <input
+                    id="docSpec"
+                    required
+                    value={docSpecialty}
+                    onChange={(e) => setDocSpecialty(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docQuals" className="block text-xs font-medium text-ink mb-1">Qualifications</label>
+                  <input
+                    id="docQuals"
+                    required
+                    value={docQuals}
+                    onChange={(e) => setDocQuals(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docRoom" className="block text-xs font-medium text-ink mb-1">Chamber Room</label>
+                  <input
+                    id="docRoom"
+                    required
+                    value={docRoom}
+                    onChange={(e) => setDocRoom(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docFee" className="block text-xs font-medium text-ink mb-1">Fee (BDT)</label>
+                  <input
+                    id="docFee"
+                    type="number"
+                    min={100}
+                    required
+                    value={docFee}
+                    onChange={(e) => setDocFee(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="docPass" className="block text-xs font-medium text-ink mb-1">Initial Password</label>
+                  <input
+                    id="docPass"
+                    type="text"
+                    required
+                    minLength={8}
+                    value={docPassword}
+                    onChange={(e) => setDocPassword(e.target.value)}
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="flex-1 min-w-[240px]">
+                  <label htmlFor="docBio" className="block text-xs font-medium text-ink mb-1">Clinical Bio (optional)</label>
+                  <input
+                    id="docBio"
+                    value={docBio}
+                    onChange={(e) => setDocBio(e.target.value)}
+                    placeholder="Senior consultant specializing in internal medicine and metabolic care."
+                    className="w-full rounded-md border border-line px-3 py-2 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
+                >
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  Onboard Doctor
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       ) : tab === 'audit' ? (
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -688,50 +876,59 @@ export default function ReceptionPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-muted">
-              Simulated SMS/Email/In-app outbox (processed via <code className="font-mono">FOR UPDATE SKIP LOCKED</code>).
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Patient Email &amp; SMS Dispatch Preview</h2>
+              <p className="text-xs text-muted mt-0.5">
+                Automated notifications triggered when visits complete, lab reports approve, or schedules update.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => void handleProcessOutbox()}
               className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              Process Queued Outbox
+              Dispatch Queued Messages
             </button>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-subtle border-b border-line uppercase text-muted">
-                <tr>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Channel</th>
-                  <th className="px-4 py-3">Patient</th>
-                  <th className="px-4 py-3">Title &amp; Body</th>
-                  <th className="px-4 py-3">Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {notifications.map((n) => (
-                  <tr key={n.id}>
-                    <td className="px-4 py-3"><StatusBadge status={n.status} /></td>
-                    <td className="px-4 py-3 font-mono text-muted">{n.channel}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {n.patient_name} <span className="font-mono text-muted">({n.patient_mrn})</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-ink">{n.title}</p>
-                      <p className="text-muted mt-0.5">{n.body}</p>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-muted whitespace-nowrap">
-                      {formatDateTime(n.created_at)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="grid md:grid-cols-2 gap-4">
+            {notifications.map((n) => (
+              <div key={n.id} className="rounded-lg border border-line bg-surface p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-medium text-ink">
+                    {n.channel.startsWith('EMAIL') ? (
+                      <Mail className="h-4 w-4 text-brand" aria-hidden="true" />
+                    ) : (
+                      <MessageSquare className="h-4 w-4 text-brand" aria-hidden="true" />
+                    )}
+                    <span>
+                      {n.channel.startsWith('EMAIL')
+                        ? 'Email Preview'
+                        : n.channel.startsWith('SMS')
+                          ? 'SMS Preview'
+                          : 'Portal Alert'}
+                    </span>
+                    <span className="text-muted">·</span>
+                    <span className="text-muted">{n.patient_name} ({n.patient_mrn})</span>
+                  </div>
+                  <StatusBadge status={n.status} />
+                </div>
+                <div className="rounded-md border border-line bg-subtle p-3 space-y-1">
+                  {n.channel.startsWith('EMAIL') && (
+                    <p className="text-[11px] text-muted">
+                      From: BD Diagnostic Center &lt;reports@bddiagnostic.com&gt;
+                    </p>
+                  )}
+                  <p className="text-sm font-semibold text-ink">{n.title}</p>
+                  <p className="text-xs text-muted leading-relaxed">{n.body}</p>
+                </div>
+                <p className="text-[11px] font-mono text-muted">
+                  Queued {formatDateTime(n.created_at)}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
       )}

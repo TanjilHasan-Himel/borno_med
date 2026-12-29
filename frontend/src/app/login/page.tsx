@@ -78,7 +78,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d1412]/95 via-[#0d1412]/50 to-[#0d1412]/60 flex flex-col justify-between p-10 text-white">
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/90 hover:text-white">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            হাসপাতাল টেক
+            BD Diagnostic Center
           </Link>
           <div className="space-y-2 max-w-sm">
             <p className="text-2xl font-semibold leading-snug">
@@ -102,7 +102,7 @@ export default function LoginPage() {
         </div>
 
         <div className="space-y-2">
-          <BrandLogo subtitle="Hospital & Diagnostics" />
+          <BrandLogo subtitle="BD Diagnostic Center" />
           <h1 className="text-3xl font-semibold text-ink pt-3 tracking-tight">
             {mode === 'login' ? 'Sign in' : 'New patient onboarding'}
           </h1>

@@ -2,7 +2,7 @@
 
 import { CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { ConflictBanner } from '@/components/ConflictBanner';
 import { EmptyState, SkeletonRows } from '@/components/EmptyState';
@@ -28,7 +28,7 @@ export default function LabConsolePage() {
   const [orders, setOrders] = useState<LabOrder[]>([]);
   const [filter, setFilter] = useState<string>('ALL');
   const [selected, setSelected] = useState<LabOrder | null>(null);
-  const selectedIdRef = useRef<string | null>(null);
+  const [checkedBatch, setCheckedBatch] = useState<Record<string, boolean>>({});
   const [draftVersion, setDraftVersion] = useState<number>(1);
   const [sampleCode, setSampleCode] = useState('');
   const [resultValue, setResultValue] = useState('');
@@ -37,9 +37,7 @@ export default function LabConsolePage() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [conflictState, setConflictState] = useState<{ message: string; latest?: LabOrder } | null>(
-    null
-  );
+  const [conflictMsg, setConflictMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -49,46 +47,40 @@ export default function LabConsolePage() {
     }
   }, [authLoading, user, router]);
 
-  const hydrateOrder = useCallback((order: LabOrder) => {
-    selectedIdRef.current = order.id;
+  const hydrateOrder = (order: LabOrder) => {
     setSelected(order);
     setDraftVersion(order.version);
     setSampleCode(order.sample_code || '');
     setResultValue(order.result_value || '');
     setResultSummary(order.result_summary || '');
     setReason('');
-    setConflictState(null);
+    setConflictMsg(null);
+  };
+
+  const loadOrders = useCallback(async (activeFilter: string) => {
+    try {
+      const qs = activeFilter === 'ALL' ? '' : `?status=${activeFilter}`;
+      const res = await apiFetch<{ labOrders: LabOrder[] }>(`/api/lab-orders${qs}`);
+      setOrders(res.labOrders);
+      setSelected((prev) => {
+        if (prev && res.labOrders.some((o) => o.id === prev.id)) return prev;
+        const first = res.labOrders[0] ?? null;
+        if (first) {
+          setDraftVersion(first.version);
+          setSampleCode(first.sample_code || '');
+          setResultValue(first.result_value || '');
+          setResultSummary(first.result_summary || '');
+          setReason('');
+          setConflictMsg(null);
+        }
+        return first;
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load lab orders');
+    } finally {
+      setLoading(false);
+    }
   }, []);
-
-  const syncOrders = useCallback(
-    (labOrders: LabOrder[], currentSelectedId: string | null) => {
-      setOrders(labOrders);
-      const next = labOrders.find((o) => o.id === currentSelectedId) ?? labOrders[0] ?? null;
-      if (next) {
-        hydrateOrder(next);
-      } else {
-        selectedIdRef.current = null;
-        setSelected(null);
-        setConflictState(null);
-      }
-    },
-    [hydrateOrder]
-  );
-
-  const loadOrders = useCallback(
-    async (activeFilter: string) => {
-      try {
-        const qs = activeFilter === 'ALL' ? '' : `?status=${activeFilter}`;
-        const res = await apiFetch<{ labOrders: LabOrder[] }>(`/api/lab-orders${qs}`);
-        syncOrders(res.labOrders, selectedIdRef.current);
-      } catch (err) {
-        setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load lab orders');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [syncOrders]
-  );
 
   useEffect(() => {
     if (user && ['LAB_TECH', 'PATHOLOGIST', 'ADMIN'].includes(user.role)) {
@@ -99,7 +91,12 @@ export default function LabConsolePage() {
   const reloadSelected = async () => {
     const qs = filter === 'ALL' ? '' : `?status=${filter}`;
     const res = await apiFetch<{ labOrders: LabOrder[] }>(`/api/lab-orders${qs}`);
-    syncOrders(res.labOrders, selected?.id ?? selectedIdRef.current);
+    setOrders(res.labOrders);
+    setCheckedBatch({});
+    if (selected) {
+      const fresh = res.labOrders.find((o) => o.id === selected.id);
+      if (fresh) hydrateOrder(fresh);
+    }
   };
 
   const mutateOrder = async (nextStatus?: string) => {
@@ -107,7 +104,7 @@ export default function LabConsolePage() {
     setSaving(true);
     setErrorMsg(null);
     setSuccessMsg(null);
-    setConflictState(null);
+    setConflictMsg(null);
     try {
       const res = await apiFetch<{ labOrder: LabOrder }>(`/api/lab-orders/${selected.id}`, {
         method: 'PATCH',
@@ -121,15 +118,11 @@ export default function LabConsolePage() {
         }),
       });
       await reloadSelected();
-      setSuccessMsg(
-        `Saved ${res.labOrder.order_no} (now v${res.labOrder.version}, status ${res.labOrder.status}).`
-      );
+      setDraftVersion(res.labOrder.version);
+      setSuccessMsg(`Saved ${res.labOrder.order_no} (${res.labOrder.status.replace(/_/g, ' ')}).`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        setConflictState({
-          message: err.message,
-          latest: err.current as LabOrder | undefined,
-        });
+        setConflictMsg('This lab record was updated by another colleague. Reload the latest values before saving.');
       } else {
         setErrorMsg(err instanceof ApiError ? err.message : 'Update failed');
       }
@@ -143,7 +136,7 @@ export default function LabConsolePage() {
     setSaving(true);
     setErrorMsg(null);
     setSuccessMsg(null);
-    setConflictState(null);
+    setConflictMsg(null);
     try {
       const res = await apiFetch<{ labOrder: LabOrder }>(
         `/api/lab-orders/${selected.id}/approve`,
@@ -156,18 +149,36 @@ export default function LabConsolePage() {
         }
       );
       await reloadSelected();
-      setSuccessMsg(
-        `Report ${res.labOrder.order_no} approved & patient notified across all branches.`
-      );
+      setSuccessMsg(`Report ${res.labOrder.order_no} approved & patient notified.`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        setConflictState({
-          message: err.message,
-          latest: err.current as LabOrder | undefined,
-        });
+        setConflictMsg('This report was updated before approval. Reload and review the latest values.');
       } else {
         setErrorMsg(err instanceof ApiError ? err.message : 'Approval failed');
       }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const selectedBatchItems = orders
+    .filter((o) => o.status === 'PENDING_REVIEW' && checkedBatch[o.id])
+    .map((o) => ({ id: o.id, version: o.version }));
+
+  const handleBatchApprove = async () => {
+    if (selectedBatchItems.length === 0) return;
+    setSaving(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await apiFetch<{ approvedCount: number }>('/api/lab-orders/batch-approve', {
+        method: 'POST',
+        body: JSON.stringify({ items: selectedBatchItems }),
+      });
+      await reloadSelected();
+      setSuccessMsg(`Approved ${res.approvedCount} pending report(s) and notified patients.`);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Batch approval failed');
     } finally {
       setSaving(false);
     }
@@ -184,7 +195,7 @@ export default function LabConsolePage() {
   return (
     <AppShell
       title="Diagnostic Lab Pipeline"
-      subtitle="Optimistic version locking blocks concurrent overwrites · Separation of duties enforced"
+      subtitle="Department sample routing, findings entry, and consultant sign-off"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
@@ -204,30 +215,35 @@ export default function LabConsolePage() {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => void reloadSelected()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
-        >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          Sync latest
-        </button>
+        <div className="flex items-center gap-2">
+          {user.role === 'PATHOLOGIST' && selectedBatchItems.length > 0 && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleBatchApprove()}
+              className="inline-flex items-center gap-1.5 rounded-md bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Approve Selected ({selectedBatchItems.length})
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void reloadSelected()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
       </div>
 
-      {conflictState && (
-        <div className="space-y-2">
-          <ConflictBanner
-            message={conflictState.message}
-            onReload={() => void reloadSelected()}
-            reloadLabel="Load latest version"
-          />
-          {conflictState.latest && (
-            <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 font-mono">
-              Server latest: v{conflictState.latest.version} · status={conflictState.latest.status}{' '}
-              · result={conflictState.latest.result_value || '—'}
-            </div>
-          )}
-        </div>
+      {conflictMsg && (
+        <ConflictBanner
+          message={conflictMsg}
+          onReload={() => void reloadSelected()}
+          reloadLabel="Reload latest"
+        />
       )}
       {errorMsg && (
         <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
@@ -253,27 +269,40 @@ export default function LabConsolePage() {
               />
             ) : (
               orders.map((o) => (
-                <button
+                <div
                   key={o.id}
-                  type="button"
-                  onClick={() => hydrateOrder(o)}
-                  className={`w-full text-left rounded-lg border p-4 transition-colors ${
+                  className={`rounded-lg border p-4 transition-colors flex items-start gap-3 ${
                     selected?.id === o.id
                       ? 'border-brand bg-brand-soft/35'
                       : 'border-line bg-surface hover:border-brand/50'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-muted">
-                      {o.order_no} · v{o.version}
-                    </span>
-                    <StatusBadge status={o.status} />
-                  </div>
-                  <p className="text-sm font-semibold text-ink mt-1">{o.test_name}</p>
-                  <p className="text-xs text-muted mt-0.5">
-                    {o.patient_name} ({o.patient_mrn}) · {o.branch_name}
-                  </p>
-                </button>
+                  {user.role === 'PATHOLOGIST' && o.status === 'PENDING_REVIEW' && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${o.order_no} for batch approval`}
+                      checked={Boolean(checkedBatch[o.id])}
+                      onChange={(e) =>
+                        setCheckedBatch((prev) => ({ ...prev, [o.id]: e.target.checked }))
+                      }
+                      className="mt-1 h-4 w-4 accent-[#0C4E46]"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => hydrateOrder(o)}
+                    className="flex-1 text-left min-w-0"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs text-muted">{o.order_no}</span>
+                      <StatusBadge status={o.status} />
+                    </div>
+                    <p className="text-sm font-semibold text-ink mt-1">{o.test_name}</p>
+                    <p className="text-xs text-muted mt-0.5">
+                      {o.patient_name} ({o.patient_mrn}) · {o.room_label || o.department}
+                    </p>
+                  </button>
+                </div>
               ))
             )}
           </div>
@@ -282,7 +311,7 @@ export default function LabConsolePage() {
             {!selected ? (
               <EmptyState
                 title="Select a lab order"
-                description="Inspect sample barcode, enter findings, or approve pending reviews."
+                description="Inspect sample code, enter findings, or approve pending reviews."
               />
             ) : (
               <div className="rounded-lg border border-line bg-surface p-6 space-y-5">
@@ -292,15 +321,13 @@ export default function LabConsolePage() {
                       <span className="font-mono text-xs font-semibold text-muted">
                         {selected.order_no}
                       </span>
-                      <span className="font-mono text-xs rounded border border-line bg-subtle px-1.5 py-0.5 text-ink">
-                        Editing v{draftVersion}
-                      </span>
                       <StatusBadge status={selected.status} />
                     </div>
                     <h2 className="text-lg font-bold text-ink mt-1">{selected.test_name}</h2>
                     <p className="text-xs text-muted">
                       Patient: <strong className="text-ink">{selected.patient_name}</strong> (
-                      {selected.patient_mrn}) · Ref: {selected.reference_range || '—'}
+                      {selected.patient_mrn}) · {selected.room_label || selected.department} · Ref:{' '}
+                      {selected.reference_range || '—'}
                     </p>
                   </div>
                   <p className="text-xs text-muted">
@@ -355,13 +382,13 @@ export default function LabConsolePage() {
                 {selected.status !== 'APPROVED' && (
                   <div>
                     <label htmlFor="editReason" className="block text-xs font-medium text-muted mb-1">
-                      Edit reason (recorded in audit trail)
+                      Revision note (optional)
                     </label>
                     <input
                       id="editReason"
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
-                      placeholder="Optional note for audit log"
+                      placeholder="Optional clinical note"
                       className="w-full rounded-md border border-line px-3 py-2 text-sm"
                     />
                   </div>
@@ -370,7 +397,7 @@ export default function LabConsolePage() {
                 {selected.status === 'APPROVED' ? (
                   <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Locked report approved by {selected.reviewed_by_name || 'Pathologist'} on{' '}
+                    Report verified by {selected.reviewed_by_name || 'Pathologist'} on{' '}
                     {formatDateTime(selected.approved_at)}.
                   </div>
                 ) : (
@@ -430,14 +457,6 @@ export default function LabConsolePage() {
                     )}
                   </div>
                 )}
-
-                <p className="text-[11px] text-muted">
-                  Demo tip: open this same order in two browser tabs, save in Tab A, then click
-                  Save Draft in Tab B to see optimistic concurrency protection (`409 Conflict`).
-                  {selected.last_edited_by_name && (
-                    <> Last edited by {selected.last_edited_by_name}.</>
-                  )}
-                </p>
               </div>
             )}
           </section>

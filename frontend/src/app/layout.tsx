@@ -24,9 +24,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'হাসপাতাল টেক — Multi-Branch Diagnostic & Clinical Care',
+  title: 'BD Diagnostic Center — বিডি ডায়াগনস্টিক সেন্টার',
   description:
-    'Unified patient records, race-free appointments, live serial boards, verified pathology reports, and transparent billing across Dhaka branches.',
+    'Unified patient records, race-free appointments, live serial boards, verified pathology reports, and transparent billing across Bangladesh branches.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
