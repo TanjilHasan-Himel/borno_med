@@ -42,7 +42,16 @@ export function createApp(): express.Express {
   app.get('/api/docs.json', (_req, res) => {
     res.json(openApiSpec);
   });
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  const swaggerSetup = swaggerUi.setup(openApiSpec, {
+    customSiteTitle: 'BD Diagnostic Center API',
+  });
+  const docsHtml = swaggerUi
+    .generateHTML(openApiSpec, { customSiteTitle: 'BD Diagnostic Center API' })
+    .replace(/(href|src)="\.\//g, '$1="/api/docs-static/');
+  app.get('/api/docs', (_req, res) => {
+    res.type('html').send(docsHtml);
+  });
+  app.use('/api/docs-static', swaggerUi.serve, swaggerSetup);
 
   app.use('/api/auth', authRouter);
   app.use('/api', catalogRouter);
