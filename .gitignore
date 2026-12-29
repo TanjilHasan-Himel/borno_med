@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+dist/
+build/
+.next/
+out/
+coverage/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Supabase local temp
+supabase/.branches/
+supabase/.temp/
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.tsbuildinfo
+
+# Local postman workspace state
+.postman/
+postman/

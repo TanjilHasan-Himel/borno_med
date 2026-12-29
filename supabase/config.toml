@@ -1,0 +1,10 @@
+project_id = "iiuqsgbykoqjujgcjgel"
+
+[api]
+enabled = false
+
+[db]
+major_version = 15
+
+[auth]
+enabled = false
