@@ -72,20 +72,20 @@ async function seed(): Promise<void> {
 
     // 3. Doctors
     const doctorDefs = [
-      { email: 'doctor@haspataltech.demo', branch: branchIds.PAN, specialty: 'Internal Medicine', room: 'Room 204', fee: 1200, avg: 12 },
-      { email: 'doctor4@haspataltech.demo', branch: branchIds.PAN, specialty: 'Cardiology', room: 'Room 302', fee: 1500, avg: 15 },
-      { email: 'doctor2@haspataltech.demo', branch: branchIds.DHA, specialty: 'Pediatrics', room: 'Room 108', fee: 1000, avg: 10 },
-      { email: 'doctor3@haspataltech.demo', branch: branchIds.UTT, specialty: 'Neurology', room: 'Room 401', fee: 1600, avg: 18 },
+      { email: 'doctor@haspataltech.demo', branch: branchIds.PAN, specialty: 'Internal Medicine', qual: 'MBBS, FCPS (Medicine)', bio: 'Senior internal medicine specialist handling chronic hypertension, diabetes, and acute fever follow-ups.', room: 'Room 204', fee: 1200, avg: 12 },
+      { email: 'doctor4@haspataltech.demo', branch: branchIds.PAN, specialty: 'Cardiology', qual: 'MBBS, MD (Cardiology)', bio: 'Non-invasive cardiology consultant specializing in ECG evaluation and preventive lipid care.', room: 'Room 302', fee: 1500, avg: 15 },
+      { email: 'doctor2@haspataltech.demo', branch: branchIds.DHA, specialty: 'Pediatrics', qual: 'MBBS, DCH, FCPS', bio: 'Child health and vaccination specialist at Dhanmondi Clinic.', room: 'Room 108', fee: 1000, avg: 10 },
+      { email: 'doctor3@haspataltech.demo', branch: branchIds.UTT, specialty: 'Neurology', qual: 'MBBS, MD (Neurology)', bio: 'Consultant neurologist managing migraine, stroke follow-up, and neuroimaging diagnostics.', room: 'Room 401', fee: 1600, avg: 18 },
     ];
 
     const doctorIds: Record<string, string> = {};
     for (const d of doctorDefs) {
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO doctors (user_id, branch_id, specialty, room_no, consultation_fee_bdt, avg_consult_min)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (user_id) DO UPDATE SET room_no = EXCLUDED.room_no
+        `INSERT INTO doctors (user_id, branch_id, specialty, qualifications, bio, room_no, consultation_fee_bdt, avg_consult_min)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (user_id) DO UPDATE SET room_no = EXCLUDED.room_no, qualifications = EXCLUDED.qualifications, bio = EXCLUDED.bio
          RETURNING id`,
-        [userIds[d.email], d.branch, d.specialty, d.room, d.fee, d.avg]
+        [userIds[d.email], d.branch, d.specialty, d.qual, d.bio, d.room, d.fee, d.avg]
       );
       doctorIds[d.email] = rows[0].id;
     }
@@ -111,24 +111,25 @@ async function seed(): Promise<void> {
       patientIds.push(rows[0].id);
     }
 
-    // 5. Lab Test Catalog
+    // 5. Lab Test Catalog (with department room routing)
     const testDefs = [
-      { code: 'CBC', name: 'Complete Blood Count', dept: 'Hematology', price: 650, unit: '10^9/L', ref: 'WBC 4.0–11.0' },
-      { code: 'HBA1C', name: 'HbA1c (Glycated Hemoglobin)', dept: 'Biochemistry', price: 1100, unit: '%', ref: '4.0–5.6%' },
-      { code: 'LIPID', name: 'Lipid Profile (Fasting)', dept: 'Biochemistry', price: 1350, unit: 'mg/dL', ref: 'Total < 200' },
-      { code: 'TSH', name: 'Thyroid Stimulating Hormone', dept: 'Endocrinology', price: 950, unit: 'mIU/L', ref: '0.4–4.0' },
-      { code: 'ECG', name: '12-Lead Resting ECG', dept: 'Cardiology', price: 500, unit: 'bpm', ref: 'Sinus 60–100' },
-      { code: 'DENGUE', name: 'Dengue NS1 Antigen', dept: 'Microbiology', price: 850, unit: 'index', ref: 'Negative (< 0.9)' },
+      { code: 'CBC', name: 'Complete Blood Count', dept: 'Hematology', room: 'Sample Booth 1 (Blood)', price: 650, unit: '10^9/L', ref: 'WBC 4.0–11.0' },
+      { code: 'HBA1C', name: 'HbA1c (Glycated Hemoglobin)', dept: 'Biochemistry', room: 'Sample Booth 1 (Blood)', price: 1100, unit: '%', ref: '4.0–5.6%' },
+      { code: 'LIPID', name: 'Lipid Profile (Fasting)', dept: 'Biochemistry', room: 'Sample Booth 2 (Fasting)', price: 1350, unit: 'mg/dL', ref: 'Total < 200' },
+      { code: 'TSH', name: 'Thyroid Stimulating Hormone', dept: 'Endocrinology', room: 'Sample Booth 1 (Blood)', price: 950, unit: 'mIU/L', ref: '0.4–4.0' },
+      { code: 'ECG', name: '12-Lead Resting ECG', dept: 'Cardiology', room: 'ECG Room 108', price: 500, unit: 'bpm', ref: 'Sinus 60–100' },
+      { code: 'DENGUE', name: 'Dengue NS1 Antigen', dept: 'Microbiology', room: 'Sample Booth 1 (Blood)', price: 850, unit: 'index', ref: 'Negative (< 0.9)' },
+      { code: 'XRAY', name: 'Chest X-Ray (PA View)', dept: 'Imaging', room: 'X-Ray Room 105', price: 750, unit: 'film', ref: 'Clear lung fields' },
     ];
 
     const testIds: Record<string, string> = {};
     for (const t of testDefs) {
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO lab_tests (code, name, department, price_bdt, unit, reference_range)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (code) DO UPDATE SET price_bdt = EXCLUDED.price_bdt
+        `INSERT INTO lab_tests (code, name, department, room_label, price_bdt, unit, reference_range)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (code) DO UPDATE SET price_bdt = EXCLUDED.price_bdt, room_label = EXCLUDED.room_label
          RETURNING id`,
-        [t.code, t.name, t.dept, t.price, t.unit, t.ref]
+        [t.code, t.name, t.dept, t.room, t.price, t.unit, t.ref]
       );
       testIds[t.code] = rows[0].id;
     }

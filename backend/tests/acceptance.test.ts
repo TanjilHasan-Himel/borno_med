@@ -66,6 +66,7 @@ describeDb('CareBridge acceptance & regression suite (seeded + live PostgreSQL)'
   const touchedSlotIds: string[] = [];
   const createdAppointmentIds: string[] = [];
   const createdInvoiceIds: string[] = [];
+  const createdDoctorIds: string[] = [];
   const createdPatientIds: string[] = [];
   const createdUserIds: string[] = [];
 
@@ -164,6 +165,7 @@ describeDb('CareBridge acceptance & regression suite (seeded + live PostgreSQL)'
 
           const entityIds = [
             ...createdUserIds,
+            ...createdDoctorIds,
             ...createdPatientIds,
             ...createdAppointmentIds,
             ...createdInvoiceIds,
@@ -176,6 +178,14 @@ describeDb('CareBridge acceptance & regression suite (seeded + live PostgreSQL)'
                  OR (actor_id = ANY($3::uuid[]) AND created_at >= $4::timestamptz)`,
             [createdUserIds, entityIds, staffUserIds, testStartedAt]
           );
+
+          if (createdDoctorIds.length > 0) {
+            await client.query(
+              `DELETE FROM appointment_slots WHERE doctor_id = ANY($1::uuid[])`,
+              [createdDoctorIds]
+            );
+            await client.query(`DELETE FROM doctors WHERE id = ANY($1::uuid[])`, [createdDoctorIds]);
+          }
 
           if (createdPatientIds.length > 0) {
             await client.query(`DELETE FROM patients WHERE id = ANY($1::uuid[])`, [createdPatientIds]);
@@ -379,5 +389,109 @@ describeDb('CareBridge acceptance & regression suite (seeded + live PostgreSQL)'
         expect(raw).not.toContain(leak);
       }
     }
+  });
+
+  it('onboards a doctor with public profile, saves Rx advice, creates multi-test orders, and batch-approves', async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@haspataltech.demo', password: DEMO_PASSWORD });
+    expect(adminLogin.status).toBe(200);
+    const adminToken = adminLogin.body.token as string;
+
+    const onboardRes = await request(app)
+      .post('/api/doctors')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fullName: `Dr. Acceptance ${runId}`,
+        email: `doc-${runId}@bddiagnostic.demo`,
+        password: 'DocPass@123',
+        branchId: doctorBranchId,
+        specialty: 'Internal Medicine',
+        qualifications: 'MBBS, FCPS',
+        roomNo: 'Room 299',
+        consultationFeeBdt: 950,
+        bio: 'Senior consultant.',
+      });
+    expect(onboardRes.status).toBe(201);
+    const newDocId = onboardRes.body.doctor.id as string;
+    const newDocUserId = onboardRes.body.doctor.user_id as string;
+    expect(onboardRes.body.profilePath).toBe(`/doctors/${newDocId}`);
+    createdDoctorIds.push(newDocId);
+    createdUserIds.push(newDocUserId);
+
+    const profileRes = await request(app).get(`/api/doctors/${newDocId}`);
+    expect(profileRes.status).toBe(200);
+    expect(profileRes.body.doctor.full_name).toBe(`Dr. Acceptance ${runId}`);
+    expect(Array.isArray(profileRes.body.slots)).toBe(true);
+    expect(profileRes.body.slots.length).toBeGreaterThanOrEqual(6);
+
+    const rxRes = await request(app)
+      .patch(`/api/appointments/${createdAppointmentIds[0]}/status`)
+      .set('Authorization', `Bearer ${doctorToken}`)
+      .send({ rxAdvice: 'Drink 2.5L water daily. Repeat CBC after 7 days.' });
+    expect(rxRes.status).toBe(200);
+    expect(rxRes.body.appointment.rx_advice).toBe('Drink 2.5L water daily. Repeat CBC after 7 days.');
+
+    const testsRes = await request(app).get('/api/lab-tests');
+    expect(testsRes.status).toBe(200);
+    const testIds = (testsRes.body.tests as Array<{ id: string }>).slice(0, 2).map((t) => t.id);
+    expect(testIds.length).toBe(2);
+
+    const multiOrderRes = await request(app)
+      .post('/api/lab-orders')
+      .set('Authorization', `Bearer ${doctorToken}`)
+      .send({ patientId: registeredPatientId, testIds, branchId: doctorBranchId });
+    expect(multiOrderRes.status).toBe(201);
+    expect(multiOrderRes.body.orders.length).toBe(2);
+    expect(multiOrderRes.body.invoices.length).toBe(2);
+    for (const inv of multiOrderRes.body.invoices as Array<{ id: string }>) {
+      createdInvoiceIds.push(inv.id);
+    }
+
+    const labLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'lab@haspataltech.demo', password: DEMO_PASSWORD });
+    const pathLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'pathologist@haspataltech.demo', password: DEMO_PASSWORD });
+    expect(labLogin.status).toBe(200);
+    expect(pathLogin.status).toBe(200);
+    const labToken = labLogin.body.token as string;
+    const pathToken = pathLogin.body.token as string;
+
+    const batchItems: Array<{ id: string; version: number }> = [];
+    for (const ord of multiOrderRes.body.orders as Array<{ id: string; version: number }>) {
+      const s1 = await request(app)
+        .patch(`/api/lab-orders/${ord.id}`)
+        .set('Authorization', `Bearer ${labToken}`)
+        .send({ status: 'SAMPLE_COLLECTED', version: ord.version });
+      expect(s1.status).toBe(200);
+
+      const s2 = await request(app)
+        .patch(`/api/lab-orders/${ord.id}`)
+        .set('Authorization', `Bearer ${labToken}`)
+        .send({ status: 'PROCESSING', version: s1.body.labOrder.version });
+      expect(s2.status).toBe(200);
+
+      const s3 = await request(app)
+        .patch(`/api/lab-orders/${ord.id}`)
+        .set('Authorization', `Bearer ${labToken}`)
+        .send({
+          status: 'PENDING_REVIEW',
+          resultValue: 'Normal',
+          resultSummary: 'Within reference interval',
+          version: s2.body.labOrder.version,
+        });
+      expect(s3.status).toBe(200);
+      batchItems.push({ id: ord.id, version: s3.body.labOrder.version as number });
+    }
+
+    const batchApproveRes = await request(app)
+      .post('/api/lab-orders/batch-approve')
+      .set('Authorization', `Bearer ${pathToken}`)
+      .send({ items: batchItems, resultSummary: 'Verified batch release' });
+    expect(batchApproveRes.status).toBe(200);
+    expect(batchApproveRes.body.approvedCount).toBe(2);
+    expect(batchApproveRes.body.labOrders.every((o: { status: string }) => o.status === 'APPROVED')).toBe(true);
   });
 });

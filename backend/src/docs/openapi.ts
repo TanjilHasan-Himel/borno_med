@@ -1,7 +1,7 @@
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'হাসপাতাল টেক API',
+    title: 'BD Diagnostic Center API',
     version: '1.0.0',
     description:
       'Multi-branch healthcare & diagnostic API with double-booking prevention, live SSE queue updates, lab workflow optimistic locking, append-only billing ledger, and immutable audit logging.',
@@ -84,6 +84,15 @@ export const openApiSpec = {
     },
     '/api/doctors': {
       get: { summary: 'List active doctors (filter by branchId)', security: [], responses: { '200': { description: 'Doctors' } } },
+      post: { summary: 'Onboard new doctor + initial slots (Admin only)', responses: { '201': { description: 'Doctor created with shareable profilePath' } } },
+    },
+    '/api/doctors/{id}': {
+      get: {
+        summary: 'Public shareable doctor profile and open slots',
+        security: [],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        responses: { '200': { description: 'Doctor profile' } },
+      },
     },
     '/api/slots': {
       get: {
@@ -222,17 +231,18 @@ export const openApiSpec = {
     '/api/lab-orders': {
       get: { summary: 'List lab orders (draft values hidden from patients)', responses: { '200': { description: 'Orders' } } },
       post: {
-        summary: 'Create lab order + invoice atomically',
+        summary: 'Create one or multiple lab orders + invoices atomically',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['patientId', 'testId'],
+                required: ['patientId'],
                 properties: {
                   patientId: { type: 'string', format: 'uuid' },
                   testId: { type: 'string', format: 'uuid' },
+                  testIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
                   branchId: { type: 'string', format: 'uuid' },
                 },
               },
@@ -266,6 +276,12 @@ export const openApiSpec = {
           },
         },
         responses: { '200': { description: 'Updated' }, '409': { description: 'Optimistic lock conflict' } },
+      },
+    },
+    '/api/lab-orders/batch-approve': {
+      post: {
+        summary: 'Pathologist batch approval for multiple PENDING_REVIEW reports',
+        responses: { '200': { description: 'Batch approved' }, '403': { description: 'Forbidden / self-approval' } },
       },
     },
     '/api/lab-orders/{id}/approve': {

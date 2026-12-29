@@ -24,8 +24,9 @@ const vitalsSchema = z.object({
 });
 
 const statusUpdateSchema = z.object({
-  status: z.enum(['WAITING', 'IN_CONSULT', 'COMPLETED', 'SKIPPED', 'CANCELLED']),
+  status: z.enum(['WAITING', 'IN_CONSULT', 'COMPLETED', 'SKIPPED', 'CANCELLED']).optional(),
   notes: z.string().trim().max(500).optional(),
+  rxAdvice: z.string().trim().max(1500).optional(),
   reason: z.string().trim().max(300).optional(),
   expectedVersion: z.number().int().positive().optional(),
 });
@@ -226,7 +227,7 @@ appointmentsRouter.get(
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const { rows } = await query(
       `SELECT a.id, a.slot_id, a.patient_id, a.doctor_id, a.branch_id,
-              a.serial_no, a.status, a.reason, a.notes, a.visit_type, a.version,
+              a.serial_no, a.status, a.reason, a.notes, a.rx_advice, a.visit_type, a.version,
               a.bp_reading, a.pulse_bpm, a.weight_kg, a.temp_f,
               a.checked_in_at, a.started_at, a.completed_at, a.created_at,
               s.slot_date::text AS slot_date, s.start_time::text AS start_time, s.delay_minutes,
@@ -381,16 +382,19 @@ appointmentsRouter.patch(
         );
       }
 
-      const allowed = ALLOWED_TRANSITIONS[current.status] ?? [];
-      if (!allowed.includes(body.status)) {
-        throw new AppError(
-          400,
-          'INVALID_TRANSITION',
-          `Cannot move appointment from ${current.status} to ${body.status}`
-        );
+      const nextStatus = body.status ?? current.status;
+      if (body.status && body.status !== current.status) {
+        const allowed = ALLOWED_TRANSITIONS[current.status] ?? [];
+        if (!allowed.includes(body.status)) {
+          throw new AppError(
+            400,
+            'INVALID_TRANSITION',
+            `Cannot move appointment from ${current.status} to ${body.status}`
+          );
+        }
       }
 
-      if (body.status === 'IN_CONSULT') {
+      if (nextStatus === 'IN_CONSULT' && current.status !== 'IN_CONSULT') {
         const busy = await client.query(
           `SELECT a.id, a.serial_no
              FROM appointments a
@@ -410,33 +414,34 @@ appointmentsRouter.patch(
         }
       }
 
-      const checkedInAt = body.status === 'WAITING' ? new Date() : current.checked_in_at;
-      const startedAt = body.status === 'IN_CONSULT' ? new Date() : current.started_at;
-      const completedAt = body.status === 'COMPLETED' ? new Date() : current.completed_at;
+      const checkedInAt = nextStatus === 'WAITING' && !current.checked_in_at ? new Date() : current.checked_in_at;
+      const startedAt = nextStatus === 'IN_CONSULT' && !current.started_at ? new Date() : current.started_at;
+      const completedAt = nextStatus === 'COMPLETED' && !current.completed_at ? new Date() : current.completed_at;
 
       const updatedRes = await client.query(
         `UPDATE appointments
             SET status = $1,
                 notes = COALESCE($2, notes),
-                checked_in_at = $3,
-                started_at = $4,
-                completed_at = $5,
+                rx_advice = COALESCE($3, rx_advice),
+                checked_in_at = $4,
+                started_at = $5,
+                completed_at = $6,
                 version = version + 1,
                 updated_at = NOW()
-          WHERE id = $6
+          WHERE id = $7
           RETURNING *`,
-        [body.status, body.notes ?? null, checkedInAt, startedAt, completedAt, apptId]
+        [nextStatus, body.notes ?? null, body.rxAdvice ?? null, checkedInAt, startedAt, completedAt, apptId]
       );
       const updated = updatedRes.rows[0];
 
-      if (body.status === 'CANCELLED') {
+      if (nextStatus === 'CANCELLED' && current.status !== 'CANCELLED') {
         await client.query(
           `UPDATE appointment_slots SET status = 'OPEN', version = version + 1 WHERE id = $1`,
           [current.slot_id]
         );
       }
 
-      if (body.status === 'COMPLETED' && current.started_at) {
+      if (nextStatus === 'COMPLETED' && current.status !== 'COMPLETED' && current.started_at) {
         const actualMin = Math.max(
           5,
           Math.min(60, Math.round((Date.now() - new Date(current.started_at).getTime()) / 60_000))
@@ -449,7 +454,7 @@ appointmentsRouter.patch(
         );
       }
 
-      if (['IN_CONSULT', 'SKIPPED', 'CANCELLED'].includes(body.status)) {
+      if (body.status && body.status !== current.status && ['IN_CONSULT', 'SKIPPED', 'CANCELLED'].includes(body.status)) {
         const messages: Record<string, string> = {
           IN_CONSULT: `Serial #${current.serial_no} is now being called by ${current.doctor_name}. Please enter the room.`,
           SKIPPED: `Serial #${current.serial_no} was marked skipped. Visit reception to re-enter the queue.`,
@@ -468,10 +473,10 @@ appointmentsRouter.patch(
         branchId: current.branch_id,
         entityType: 'appointment',
         entityId: apptId,
-        action: `APPOINTMENT_${body.status}`,
+        action: body.status ? `APPOINTMENT_${body.status}` : 'APPOINTMENT_RX_UPDATED',
         reason: body.reason ?? null,
         before: { status: current.status, version: current.version },
-        after: { status: updated.status, version: updated.version },
+        after: { status: updated.status, rxAdvice: updated.rx_advice, version: updated.version },
       });
 
       return updated;

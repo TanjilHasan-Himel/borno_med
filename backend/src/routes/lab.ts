@@ -9,11 +9,16 @@ import { emitPatientEvent } from '../realtime/sse';
 
 export const labRouter = Router();
 
-const createLabOrderSchema = z.object({
-  patientId: z.string().uuid(),
-  testId: z.string().uuid(),
-  branchId: z.string().uuid().optional(),
-});
+const createLabOrderSchema = z
+  .object({
+    patientId: z.string().uuid(),
+    testId: z.string().uuid().optional(),
+    testIds: z.array(z.string().uuid()).min(1).max(15).optional(),
+    branchId: z.string().uuid().optional(),
+  })
+  .refine((v) => Boolean(v.testId || (v.testIds && v.testIds.length > 0)), {
+    message: 'Select at least one diagnostic test',
+  });
 
 const updateLabOrderSchema = z.object({
   version: z.number().int().positive(),
@@ -26,6 +31,14 @@ const updateLabOrderSchema = z.object({
 
 const approveSchema = z.object({
   version: z.number().int().positive(),
+  resultSummary: z.string().trim().max(1000).optional(),
+});
+
+const batchApproveSchema = z.object({
+  items: z
+    .array(z.object({ id: z.string().uuid(), version: z.number().int().positive() }))
+    .min(1)
+    .max(25),
   resultSummary: z.string().trim().max(1000).optional(),
 });
 
@@ -81,7 +94,7 @@ labRouter.get(
               CASE WHEN $1 AND lo.status <> 'APPROVED' THEN NULL ELSE lo.result_summary END AS result_summary,
               lo.last_edited_by, lo.reviewed_by, lo.approved_at, lo.version,
               lo.created_at, lo.updated_at,
-              lt.code AS test_code, lt.name AS test_name, lt.department,
+              lt.code AS test_code, lt.name AS test_name, lt.department, lt.room_label,
               lt.unit, lt.reference_range, lt.price_bdt,
               p.full_name AS patient_name, p.mrn AS patient_mrn,
               p.age_years AS patient_age, p.gender AS patient_gender,
@@ -111,6 +124,9 @@ labRouter.post(
   asyncHandler(async (req, res) => {
     const body = createLabOrderSchema.parse(req.body);
     const user = req.user!;
+    const requestedTestIds = Array.from(
+      new Set(body.testIds && body.testIds.length > 0 ? body.testIds : [body.testId!])
+    );
 
     const result = await withTx(async (client) => {
       const pRes = await client.query<{ id: string; home_branch_id: string | null }>(
@@ -121,13 +137,12 @@ labRouter.post(
         throw new AppError(404, 'PATIENT_NOT_FOUND', 'Patient not found');
       }
 
-      const tRes = await client.query<{ id: string; name: string; price_bdt: number }>(
-        'SELECT id, name, price_bdt FROM lab_tests WHERE id = $1 AND active = TRUE',
-        [body.testId]
+      const tRes = await client.query<{ id: string; name: string; price_bdt: number; room_label: string }>(
+        'SELECT id, name, price_bdt, room_label FROM lab_tests WHERE id = ANY($1::uuid[]) AND active = TRUE',
+        [requestedTestIds]
       );
-      const test = tRes.rows[0];
-      if (!test) {
-        throw new AppError(404, 'TEST_NOT_FOUND', 'Diagnostic test not found');
+      if (tRes.rows.length !== requestedTestIds.length) {
+        throw new AppError(404, 'TEST_NOT_FOUND', 'One or more diagnostic tests not found');
       }
 
       const branchId = body.branchId ?? user.branchId ?? pRes.rows[0].home_branch_id;
@@ -138,31 +153,40 @@ labRouter.post(
         assertBranchAccess(user, branchId);
       }
 
-      const orderRes = await client.query(
-        `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status)
-         VALUES ($1, $2, $3, $4, $5, 'ORDERED')
-         RETURNING *`,
-        [body.patientId, branchId, user.id, user.doctorId ?? null, test.id]
-      );
-      const order = orderRes.rows[0];
+      const orders = [];
+      const invoices = [];
+      for (const test of tRes.rows) {
+        const orderRes = await client.query(
+          `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status)
+           VALUES ($1, $2, $3, $4, $5, 'ORDERED')
+           RETURNING *`,
+          [body.patientId, branchId, user.id, user.doctorId ?? null, test.id]
+        );
+        const order = orderRes.rows[0];
+        const invRes = await client.query(
+          `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
+           VALUES ($1, $2, $3, $4, $5, 'UNPAID')
+           RETURNING id, invoice_no, subtotal_bdt, status`,
+          [body.patientId, branchId, order.id, `Lab Test: ${test.name}`, test.price_bdt]
+        );
+        await writeAudit(client, {
+          actor: user,
+          branchId,
+          entityType: 'lab_order',
+          entityId: order.id,
+          action: 'LAB_ORDER_CREATED',
+          after: {
+            orderNo: order.order_no,
+            testName: test.name,
+            roomLabel: test.room_label,
+            invoiceNo: invRes.rows[0].invoice_no,
+          },
+        });
+        orders.push(order);
+        invoices.push(invRes.rows[0]);
+      }
 
-      const invRes = await client.query(
-        `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
-         VALUES ($1, $2, $3, $4, $5, 'UNPAID')
-         RETURNING id, invoice_no, subtotal_bdt, status`,
-        [body.patientId, branchId, order.id, `Lab Test: ${test.name}`, test.price_bdt]
-      );
-
-      await writeAudit(client, {
-        actor: user,
-        branchId,
-        entityType: 'lab_order',
-        entityId: order.id,
-        action: 'LAB_ORDER_CREATED',
-        after: { orderNo: order.order_no, testName: test.name, invoiceNo: invRes.rows[0].invoice_no },
-      });
-
-      return { order, invoice: invRes.rows[0] };
+      return { order: orders[0], invoice: invoices[0], orders, invoices };
     });
 
     res.status(201).json(result);
@@ -334,7 +358,7 @@ labRouter.post(
         patientId: current.patient_id,
         eventType: 'REPORT_READY',
         title: `Lab report ready: ${current.test_name}`,
-        body: `Your approved report (${current.order_no}) for ${current.test_name} is now available in your patient portal across all হাসপাতাল টেক branches.`,
+        body: `Your approved report (${current.order_no}) for ${current.test_name} is now available in your patient portal across all BD Diagnostic Center branches.`,
         channels: ['IN_APP', 'SMS_SIM', 'EMAIL_SIM'],
       });
 
@@ -358,5 +382,105 @@ labRouter.post(
     });
 
     res.json({ labOrder: result.approved });
+  })
+);
+
+labRouter.post(
+  '/batch-approve',
+  requireAuth,
+  requireRole('PATHOLOGIST'),
+  asyncHandler(async (req, res) => {
+    const body = batchApproveSchema.parse(req.body);
+    const user = req.user!;
+
+    const approvedList = await withTx(async (client) => {
+      const results: Array<{
+        approved: { id: string; order_no: string; patient_id: string };
+        testName: string;
+      }> = [];
+
+      for (const item of body.items) {
+        const existingRes = await client.query(
+          `SELECT lo.*, lt.name AS test_name
+             FROM lab_orders lo
+             JOIN lab_tests lt ON lt.id = lo.test_id
+            WHERE lo.id = $1
+            FOR UPDATE OF lo`,
+          [item.id]
+        );
+        const current = existingRes.rows[0];
+        if (!current) {
+          throw new AppError(404, 'NOT_FOUND', 'One of the selected lab orders was not found');
+        }
+        assertBranchAccess(user, current.branch_id);
+
+        if (current.version !== item.version) {
+          throw new AppError(
+            409,
+            'VERSION_CONFLICT',
+            `Order ${current.order_no} was updated by another colleague. Please reload before approving.`,
+            { current }
+          );
+        }
+        if (current.status !== 'PENDING_REVIEW') {
+          throw new AppError(400, 'INVALID_STATE', `Order ${current.order_no} is not awaiting review`);
+        }
+        if (current.last_edited_by && current.last_edited_by === user.id) {
+          throw new AppError(
+            403,
+            'SELF_APPROVAL_BLOCKED',
+            `Separation of duties: cannot approve ${current.order_no} after editing it.`
+          );
+        }
+
+        const approvedRes = await client.query(
+          `UPDATE lab_orders
+              SET status = 'APPROVED',
+                  result_summary = COALESCE($1, result_summary),
+                  reviewed_by = $2,
+                  approved_at = NOW(),
+                  version = version + 1,
+                  updated_at = NOW()
+            WHERE id = $3 AND version = $4
+            RETURNING *`,
+          [body.resultSummary ?? null, user.id, item.id, item.version]
+        );
+        const approved = approvedRes.rows[0];
+
+        await queueNotification(client, {
+          patientId: current.patient_id,
+          eventType: 'REPORT_READY',
+          title: `Lab report ready: ${current.test_name}`,
+          body: `Your approved report (${current.order_no}) for ${current.test_name} is now ready across all BD Diagnostic Center branches.`,
+          channels: ['IN_APP', 'SMS_SIM', 'EMAIL_SIM'],
+        });
+
+        await writeAudit(client, {
+          actor: user,
+          branchId: current.branch_id,
+          entityType: 'lab_order',
+          entityId: item.id,
+          action: 'LAB_REPORT_BATCH_APPROVED',
+          before: { status: current.status, version: current.version },
+          after: { status: approved.status, reviewedBy: user.id, version: approved.version },
+        });
+
+        results.push({ approved, testName: current.test_name });
+      }
+      return results;
+    });
+
+    for (const item of approvedList) {
+      emitPatientEvent(item.approved.patient_id, 'report_ready', {
+        labOrderId: item.approved.id,
+        orderNo: item.approved.order_no,
+        testName: item.testName,
+      });
+    }
+
+    res.json({
+      approvedCount: approvedList.length,
+      labOrders: approvedList.map((r) => r.approved),
+    });
   })
 );
