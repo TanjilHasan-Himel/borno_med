@@ -71,9 +71,9 @@ export default function LoginPage() {
       {/* Editorial photo panel */}
       <div className="hidden lg:block lg:col-span-5 relative bg-ink overflow-hidden">
         <img
-          src="/images/hospital-ext.jpg"
-          alt="Modern sunlit medical center atrium"
-          className="w-full h-full object-cover opacity-90"
+          src="/images/mri-diagnostic.jpg"
+          alt="Physician guiding a patient beside a diagnostic scanner"
+          className="w-full h-full object-cover object-center opacity-90"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d1412]/95 via-[#0d1412]/50 to-[#0d1412]/60 flex flex-col justify-between p-10 text-white">
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/90 hover:text-white">

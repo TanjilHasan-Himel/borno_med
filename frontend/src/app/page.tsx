@@ -232,8 +232,8 @@ export default function HomePage() {
             <div className="lg:col-span-6">
               <div className="aspect-[16/10] w-full overflow-hidden bg-subtle">
                 <img
-                  src="/images/hospital-ext.jpg"
-                  alt="Sunlit modern medical center atrium with glass curtain wall and waiting lounge"
+                  src="/images/mri-diagnostic.jpg"
+                  alt="Physician tending to a patient beside a Siemens diagnostic MRI scanner"
                   className="w-full h-full object-cover object-center"
                 />
               </div>
@@ -335,8 +335,8 @@ export default function HomePage() {
           <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 items-center">
             <div className="lg:col-span-6 aspect-[4/3] overflow-hidden bg-subtle">
               <img
-                src="/images/mri-diagnostic.jpg"
-                alt="Physician guiding a patient beside a modern diagnostic imaging scanner"
+                src="/images/hospital-ext.jpg"
+                alt="Sunlit modern medical center atrium with glass curtain wall and waiting lounge"
                 className="w-full h-full object-cover object-center"
               />
             </div>
