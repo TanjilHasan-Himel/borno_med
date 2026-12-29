@@ -3,13 +3,19 @@ import path from 'node:path';
 import { closePool, getPool } from './pool';
 
 async function migrate(): Promise<void> {
-  const migrationPath = path.resolve(
-    __dirname,
-    '../../../supabase/migrations/20261229000100_init_carebridge.sql'
-  );
-  const sql = fs.readFileSync(migrationPath, 'utf8');
-  await getPool().query(sql);
-  console.log('Migration applied successfully.');
+  const migrationsDir = path.resolve(__dirname, '../../../supabase/migrations');
+  const files = fs
+    .readdirSync(migrationsDir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
+
+  const pool = getPool();
+  for (const file of files) {
+    const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
+    await pool.query(sql);
+    console.log(`Applied ${file}`);
+  }
+  console.log('All migrations applied successfully.');
 }
 
 migrate()

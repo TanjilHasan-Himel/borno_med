@@ -98,21 +98,21 @@ async function seed(): Promise<void> {
 
     // 4. Global Patients
     const patientDefs = [
-      { email: 'patient@haspataltech.demo', name: 'Tariqul Karim', phone: '01711000101', gender: 'MALE', blood: 'B+', branch: branchIds.PAN },
-      { email: 'patient2@haspataltech.demo', name: 'Maliha Sultana', phone: '01711000102', gender: 'FEMALE', blood: 'O+', branch: branchIds.DHA },
-      { email: null, name: 'Rafiqul Ahmed', phone: '01711000103', gender: 'MALE', blood: 'A+', branch: branchIds.PAN },
-      { email: null, name: 'Sumaiya Yasmin', phone: '01711000104', gender: 'FEMALE', blood: 'AB+', branch: branchIds.UTT },
-      { email: null, name: 'Imran Chowdhury', phone: '01711000105', gender: 'MALE', blood: 'O-', branch: branchIds.PAN },
+      { email: 'patient@haspataltech.demo', name: 'Tariqul Karim', phone: '01711000101', age: 34, gender: 'MALE', blood: 'B+', bp: '122/78', pulse: 74, weight: 71.5, allergies: 'None known', branch: branchIds.PAN },
+      { email: 'patient2@haspataltech.demo', name: 'Maliha Sultana', phone: '01711000102', age: 28, gender: 'FEMALE', blood: 'O+', bp: '116/74', pulse: 72, weight: 58.0, allergies: 'Penicillin', branch: branchIds.DHA },
+      { email: null, name: 'Rafiqul Ahmed', phone: '01711000103', age: 52, gender: 'MALE', blood: 'A+', bp: '138/88', pulse: 82, weight: 78.2, allergies: 'None known', branch: branchIds.PAN },
+      { email: null, name: 'Sumaiya Yasmin', phone: '01711000104', age: 41, gender: 'FEMALE', blood: 'AB+', bp: '128/82', pulse: 78, weight: 63.4, allergies: 'Sulfa drugs', branch: branchIds.UTT },
+      { email: null, name: 'Imran Chowdhury', phone: '01711000105', age: 46, gender: 'MALE', blood: 'O-', bp: '124/80', pulse: 76, weight: 74.0, allergies: 'None known', branch: branchIds.PAN },
     ];
 
     const patientIds: string[] = [];
     for (const p of patientDefs) {
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO patients (user_id, full_name, phone, gender, blood_group, home_branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
+        `INSERT INTO patients (user_id, full_name, phone, age_years, gender, blood_group, last_bp, last_pulse_bpm, last_weight_kg, allergies, home_branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name, age_years = EXCLUDED.age_years, last_bp = EXCLUDED.last_bp
          RETURNING id`,
-        [p.email ? userIds[p.email] : null, p.name, p.phone, p.gender, p.blood, p.branch]
+        [p.email ? userIds[p.email] : null, p.name, p.phone, p.age, p.gender, p.blood, p.bp, p.pulse, p.weight, p.allergies, p.branch]
       );
       patientIds.push(rows[0].id);
     }
@@ -177,11 +177,11 @@ async function seed(): Promise<void> {
         [farhanaId, todayStr]
       );
 
-      const seedStates: Array<{ pIdx: number; status: string; paid: number; reason: string }> = [
-        { pIdx: 2, status: 'COMPLETED', paid: 1200, reason: 'Persistent fever follow-up' },
-        { pIdx: 3, status: 'IN_CONSULT', paid: 600, reason: 'Hypertension review' },
-        { pIdx: 0, status: 'WAITING', paid: 0, reason: 'Seasonal cough and fatigue' },
-        { pIdx: 1, status: 'BOOKED', paid: 1200, reason: 'Annual general checkup' },
+      const seedStates: Array<{ pIdx: number; status: string; visitType: string; bp: string; pulse: number; weight: number; temp: number; paid: number; reason: string }> = [
+        { pIdx: 2, status: 'COMPLETED', visitType: 'FOLLOW_UP', bp: '138/88', pulse: 82, weight: 78.2, temp: 98.8, paid: 1200, reason: 'Persistent fever follow-up' },
+        { pIdx: 3, status: 'IN_CONSULT', visitType: 'FOLLOW_UP', bp: '128/82', pulse: 78, weight: 63.4, temp: 98.4, paid: 600, reason: 'Hypertension review' },
+        { pIdx: 0, status: 'WAITING', visitType: 'NEW', bp: '122/78', pulse: 74, weight: 71.5, temp: 99.1, paid: 0, reason: 'Seasonal cough and fatigue' },
+        { pIdx: 1, status: 'BOOKED', visitType: 'NEW', bp: '116/74', pulse: 72, weight: 58.0, temp: 98.2, paid: 1200, reason: 'Annual general checkup' },
       ];
 
       for (let i = 0; i < Math.min(slotRows.rows.length, seedStates.length); i++) {
@@ -190,12 +190,12 @@ async function seed(): Promise<void> {
         await client.query(`UPDATE appointment_slots SET status = 'BOOKED' WHERE id = $1`, [s.id]);
         const appt = await client.query<{ id: string }>(
           `INSERT INTO appointments
-             (slot_id, patient_id, doctor_id, branch_id, serial_no, status, reason, started_at, completed_at)
-           VALUES ($1, $2, $3, $4, $5, $6::appointment_status, $7,
+             (slot_id, patient_id, doctor_id, branch_id, serial_no, status, visit_type, bp_reading, pulse_bpm, weight_kg, temp_f, reason, started_at, completed_at)
+           VALUES ($1, $2, $3, $4, $5, $6::appointment_status, $7::visit_type_enum, $8, $9, $10, $11, $12,
                    CASE WHEN $6 IN ('IN_CONSULT', 'COMPLETED') THEN NOW() - INTERVAL '12 minutes' ELSE NULL END,
                    CASE WHEN $6 = 'COMPLETED' THEN NOW() - INTERVAL '2 minutes' ELSE NULL END)
            RETURNING id`,
-          [s.id, patientIds[cfg.pIdx], farhanaId, branchIds.PAN, s.serial_no, cfg.status, cfg.reason]
+          [s.id, patientIds[cfg.pIdx], farhanaId, branchIds.PAN, s.serial_no, cfg.status, cfg.visitType, cfg.bp, cfg.pulse, cfg.weight, cfg.temp, cfg.reason]
         );
         const inv = await client.query<{ id: string }>(
           `INSERT INTO invoices (patient_id, branch_id, appointment_id, description, subtotal_bdt, status)

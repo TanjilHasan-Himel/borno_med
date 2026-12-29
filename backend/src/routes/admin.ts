@@ -98,7 +98,10 @@ adminRouter.get(
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const { rows } = await query(
       `SELECT al.id, al.actor_role, al.entity_type, al.entity_id, al.action,
-              al.reason, al.before_json, al.after_json, al.created_at,
+              al.reason, al.before_json, al.after_json,
+              al.geo_country, al.geo_region, al.geo_city,
+              LEFT(al.ip_hash, 10) AS ip_hash_short,
+              al.created_at,
               u.full_name AS actor_name, b.name AS branch_name
          FROM audit_logs al
          LEFT JOIN users u ON u.id = al.actor_id

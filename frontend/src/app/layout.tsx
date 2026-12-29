@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
 import { Hind_Siliguri, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { AuthProvider } from '@/lib/auth-context';
@@ -23,9 +24,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'হাসপাতাল টেক — Multi-Branch Care & Live Queue',
+  title: 'হাসপাতাল টেক — Multi-Branch Diagnostic & Clinical Care',
   description:
-    'Multi-branch appointment scheduling, live waiting-room queue, diagnostic report pipeline, and billing ledger.',
+    'Unified patient records, race-free appointments, live serial boards, verified pathology reports, and transparent billing across Dhaka branches.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${sans.variable} ${bn.variable} ${mono.variable}`}>
       <body className="font-sans min-h-screen bg-canvas text-ink">
         <AuthProvider>{children}</AuthProvider>
+        <Analytics />
       </body>
     </html>
   );

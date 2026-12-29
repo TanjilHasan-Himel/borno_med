@@ -7,7 +7,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { ConflictBanner } from '@/components/ConflictBanner';
 import { EmptyState, SkeletonRows } from '@/components/EmptyState';
+import { LabReportModal } from '@/components/LabReportModal';
 import { StatusBadge } from '@/components/StatusBadge';
+import { VisitSlipModal } from '@/components/VisitSlipModal';
 import { ApiError, apiFetch, getSseBaseUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { addDaysIso, formatBdt, formatDateTime, formatTime, todayIso } from '@/lib/format';
@@ -40,6 +42,8 @@ export default function PatientPortalPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [liveToast, setLiveToast] = useState<string | null>(null);
+  const [slipAppt, setSlipAppt] = useState<Appointment | null>(null);
+  const [openReport, setOpenReport] = useState<LabOrder | null>(null);
 
   useEffect(() => {
     if (!authLoading && (!user || user.role !== 'PATIENT')) {
@@ -453,17 +457,25 @@ export default function PatientPortalPage() {
                       </p>
                       {a.reason && <p className="text-xs text-ink/80">{a.reason}</p>}
                     </div>
-                    <div className="text-left sm:text-right text-xs text-muted shrink-0">
+                    <div className="text-left sm:text-right text-xs text-muted shrink-0 space-y-1">
                       {a.invoice_no && (
                         <p className="font-mono text-ink">
                           {a.invoice_no} · {a.invoice_status}
                         </p>
                       )}
                       {['BOOKED', 'WAITING', 'DELAYED'].includes(a.status) && (
-                        <p className="tabular mt-0.5">
+                        <p className="tabular">
                           {a.patients_ahead} ahead · ~{a.eta_min}m
                         </p>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setSlipAppt(a)}
+                        className="inline-flex items-center gap-1 text-brand font-medium hover:underline"
+                      >
+                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        Print {a.visit_type === 'FOLLOW_UP' ? 'Follow-up' : 'New'} Slip
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -516,6 +528,14 @@ export default function PatientPortalPage() {
                         Approved by {r.reviewed_by_name || 'Pathologist'} ·{' '}
                         {formatDateTime(r.approved_at)}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => setOpenReport(r)}
+                        className="mt-2 inline-flex items-center gap-1.5 bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
+                      >
+                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                        View / Print A4 Report
+                      </button>
                     </div>
                   </div>
                 ) : (
@@ -596,6 +616,9 @@ export default function PatientPortalPage() {
           ))}
         </div>
       )}
+
+      {slipAppt && <VisitSlipModal appointment={slipAppt} onClose={() => setSlipAppt(null)} />}
+      {openReport && <LabReportModal report={openReport} onClose={() => setOpenReport(null)} />}
     </AppShell>
   );
 }

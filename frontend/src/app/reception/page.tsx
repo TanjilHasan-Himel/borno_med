@@ -41,7 +41,10 @@ export default function ReceptionPage() {
   // Register patient form
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
+  const [newAge, setNewAge] = useState('');
   const [newBlood, setNewBlood] = useState('O+');
+  const [newAllergies, setNewAllergies] = useState('');
+  const [newBp, setNewBp] = useState('');
 
   // Walk-in booking
   const [walkPatient, setWalkPatient] = useState<Patient | null>(null);
@@ -135,12 +138,18 @@ export default function ReceptionPage() {
         body: JSON.stringify({
           fullName: newName,
           phone: newPhone,
+          ageYears: newAge ? Number(newAge) : undefined,
           bloodGroup: newBlood,
+          allergies: newAllergies || undefined,
+          lastBp: newBp || undefined,
         }),
       });
       setSuccessMsg(`Registered ${res.patient.full_name} with global MRN ${res.patient.mrn}.`);
       setNewName('');
       setNewPhone('');
+      setNewAge('');
+      setNewAllergies('');
+      setNewBp('');
       await loadData();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -459,6 +468,47 @@ export default function ReceptionPage() {
                 </select>
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="rAge" className="block text-xs font-medium text-ink mb-1">
+                  Age (years)
+                </label>
+                <input
+                  id="rAge"
+                  type="number"
+                  min={0}
+                  max={130}
+                  value={newAge}
+                  onChange={(e) => setNewAge(e.target.value)}
+                  placeholder="32"
+                  className="w-full rounded-md border border-line px-3 py-2 text-sm tabular"
+                />
+              </div>
+              <div>
+                <label htmlFor="rBp" className="block text-xs font-medium text-ink mb-1">
+                  Initial BP
+                </label>
+                <input
+                  id="rBp"
+                  value={newBp}
+                  onChange={(e) => setNewBp(e.target.value)}
+                  placeholder="120/80"
+                  className="w-full rounded-md border border-line px-3 py-2 text-sm font-mono"
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="rAllergies" className="block text-xs font-medium text-ink mb-1">
+                Allergies (optional)
+              </label>
+              <input
+                id="rAllergies"
+                value={newAllergies}
+                onChange={(e) => setNewAllergies(e.target.value)}
+                placeholder="e.g. Penicillin / None known"
+                className="w-full rounded-md border border-line px-3 py-2 text-sm"
+              />
+            </div>
             <button
               type="submit"
               className="w-full rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
@@ -582,6 +632,7 @@ export default function ReceptionPage() {
                 <th className="px-4 py-3">Time</th>
                 <th className="px-4 py-3">Actor</th>
                 <th className="px-4 py-3">Action</th>
+                <th className="px-4 py-3">Region</th>
                 <th className="px-4 py-3">Reason</th>
                 <th className="px-4 py-3">Change</th>
               </tr>
@@ -597,6 +648,14 @@ export default function ReceptionPage() {
                     <span className="text-muted">({log.actor_role})</span>
                   </td>
                   <td className="px-4 py-3 font-mono text-ink whitespace-nowrap">{log.action}</td>
+                  <td className="px-4 py-3 text-muted whitespace-nowrap">
+                    {[log.geo_city, log.geo_country].filter(Boolean).join(', ') || '—'}
+                    {log.ip_hash_short && (
+                      <span className="block font-mono text-[10px] text-muted/80">
+                        #{log.ip_hash_short}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-muted">{log.reason || '—'}</td>
                   <td className="px-4 py-3 font-mono text-muted max-w-md truncate">
                     {log.before_json ? `${JSON.stringify(log.before_json)} → ` : ''}

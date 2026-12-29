@@ -15,9 +15,14 @@ export const patientsRouter = Router();
 const createPatientSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(10).max(20),
+  ageYears: z.coerce.number().int().min(0).max(130).optional(),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
   bloodGroup: z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']).optional(),
+  allergies: z.string().trim().max(250).optional(),
+  lastBp: z.string().trim().max(16).optional(),
+  lastPulseBpm: z.coerce.number().int().min(25).max(260).optional(),
+  lastWeightKg: z.coerce.number().min(0.5).max(400).optional(),
   homeBranchId: z.string().uuid().optional(),
 });
 
@@ -32,7 +37,8 @@ patientsRouter.get(
 
     if (!raw) {
       const { rows } = await query(
-        `SELECT p.id, p.mrn, p.full_name, p.phone, p.gender, p.blood_group,
+        `SELECT p.id, p.mrn, p.full_name, p.phone, p.age_years, p.gender, p.blood_group,
+                p.last_bp, p.last_pulse_bpm, p.last_weight_kg, p.allergies,
                 p.home_branch_id, b.name AS home_branch_name, p.created_at
            FROM patients p
            LEFT JOIN branches b ON b.id = p.home_branch_id
@@ -47,7 +53,8 @@ patientsRouter.get(
     const pattern = `%${raw.toLowerCase()}%`;
     const phonePattern = digits.length >= 4 ? `%${digits}%` : pattern;
     const { rows } = await query(
-      `SELECT p.id, p.mrn, p.full_name, p.phone, p.gender, p.blood_group,
+      `SELECT p.id, p.mrn, p.full_name, p.phone, p.age_years, p.gender, p.blood_group,
+              p.last_bp, p.last_pulse_bpm, p.last_weight_kg, p.allergies,
               p.home_branch_id, b.name AS home_branch_name, p.created_at
          FROM patients p
          LEFT JOIN branches b ON b.id = p.home_branch_id
@@ -89,15 +96,20 @@ patientsRouter.post(
 
       const branchId = body.homeBranchId ?? req.user!.branchId ?? null;
       const { rows } = await client.query(
-        `INSERT INTO patients (full_name, phone, date_of_birth, gender, blood_group, home_branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         RETURNING id, mrn, full_name, phone, date_of_birth, gender, blood_group, home_branch_id, created_at`,
+        `INSERT INTO patients (full_name, phone, age_years, date_of_birth, gender, blood_group, allergies, last_bp, last_pulse_bpm, last_weight_kg, home_branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         RETURNING id, mrn, full_name, phone, age_years, date_of_birth, gender, blood_group, allergies, last_bp, last_pulse_bpm, last_weight_kg, home_branch_id, created_at`,
         [
           body.fullName,
           phone,
+          body.ageYears ?? null,
           body.dateOfBirth ?? null,
           body.gender ?? null,
           body.bloodGroup ?? null,
+          body.allergies ?? null,
+          body.lastBp ?? null,
+          body.lastPulseBpm ?? null,
+          body.lastWeightKg ?? null,
           branchId,
         ]
       );
@@ -126,8 +138,9 @@ patientsRouter.get(
     assertCanAccessPatient(req.user!, patientId);
 
     const { rows: pRows } = await query(
-      `SELECT p.id, p.mrn, p.full_name, p.phone, p.date_of_birth, p.gender,
-              p.blood_group, p.home_branch_id, b.name AS home_branch_name, p.created_at
+      `SELECT p.id, p.mrn, p.full_name, p.phone, p.age_years, p.date_of_birth, p.gender,
+              p.blood_group, p.last_bp, p.last_pulse_bpm, p.last_weight_kg, p.allergies,
+              p.home_branch_id, b.name AS home_branch_name, p.created_at
          FROM patients p
          LEFT JOIN branches b ON b.id = p.home_branch_id
         WHERE p.id = $1`,

@@ -84,7 +84,8 @@ labRouter.get(
               lt.code AS test_code, lt.name AS test_name, lt.department,
               lt.unit, lt.reference_range, lt.price_bdt,
               p.full_name AS patient_name, p.mrn AS patient_mrn,
-              b.name AS branch_name,
+              p.age_years AS patient_age, p.gender AS patient_gender,
+              b.name AS branch_name, b.address AS branch_address, b.phone AS branch_phone,
               editor.full_name AS last_edited_by_name,
               reviewer.full_name AS reviewed_by_name
          FROM lab_orders lo

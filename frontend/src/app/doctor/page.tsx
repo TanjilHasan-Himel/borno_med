@@ -1,12 +1,13 @@
 'use client';
 
-import { AlertTriangle, CheckCircle2, FlaskConical, Play, RefreshCw, SkipForward, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FlaskConical, Play, Printer, RefreshCw, SkipForward, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { ConflictBanner } from '@/components/ConflictBanner';
 import { EmptyState, SkeletonRows } from '@/components/EmptyState';
 import { StatusBadge } from '@/components/StatusBadge';
+import { VisitSlipModal } from '@/components/VisitSlipModal';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { formatBdt, formatTime, todayIso } from '@/lib/format';
@@ -32,6 +33,7 @@ export default function DoctorConsolePage() {
 
   const [labModalPatient, setLabModalPatient] = useState<{ id: string; name: string } | null>(null);
   const [selectedTestId, setSelectedTestId] = useState('');
+  const [slipAppt, setSlipAppt] = useState<Appointment | null>(null);
 
   useEffect(() => {
     if (!authLoading && (!user || !['DOCTOR', 'ADMIN'].includes(user.role))) {
@@ -149,7 +151,8 @@ export default function DoctorConsolePage() {
     return (
       <AppShell title="Doctor Console">
         <SkeletonRows count={3} />
-      </AppShell>
+        {slipAppt && <VisitSlipModal appointment={slipAppt} onClose={() => setSlipAppt(null)} />}
+    </AppShell>
     );
   }
 
@@ -237,12 +240,32 @@ export default function DoctorConsolePage() {
                   </span>
                   <div className="min-w-0">
                     <h2 className="text-lg font-bold text-ink truncate">{inConsult.patient_name}</h2>
-                    <p className="text-xs font-mono text-muted">{inConsult.patient_mrn}</p>
+                    <p className="text-xs font-mono text-muted">
+                      {inConsult.patient_mrn} · {inConsult.visit_type === 'FOLLOW_UP' ? 'FOLLOW-UP' : 'NEW'} ·{' '}
+                      {inConsult.patient_age ?? '—'}y {inConsult.patient_blood_group ?? ''}
+                    </p>
                   </div>
                 </div>
+                <div className="grid grid-cols-4 gap-2 bg-subtle p-2.5 text-center text-xs">
+                  <div><p className="text-[10px] text-muted">BP</p><p className="font-semibold tabular">{inConsult.bp_reading || '—'}</p></div>
+                  <div><p className="text-[10px] text-muted">Pulse</p><p className="font-semibold tabular">{inConsult.pulse_bpm || '—'}</p></div>
+                  <div><p className="text-[10px] text-muted">Weight</p><p className="font-semibold tabular">{inConsult.weight_kg ? `${inConsult.weight_kg}kg` : '—'}</p></div>
+                  <div><p className="text-[10px] text-muted">Temp</p><p className="font-semibold tabular">{inConsult.temp_f ? `${inConsult.temp_f}°F` : '—'}</p></div>
+                </div>
+                {inConsult.patient_allergies && (
+                  <p className="text-xs text-rose-800">Allergies: <strong>{inConsult.patient_allergies}</strong></p>
+                )}
                 <p className="text-sm text-muted">
                   Reason: <span className="text-ink">{inConsult.reason || 'General consultation'}</span>
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setSlipAppt(inConsult)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-brand hover:underline"
+                >
+                  <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                  Print Visit Slip
+                </button>
 
                 <div className="grid sm:grid-cols-2 gap-2 pt-2">
                   <button
@@ -511,6 +534,7 @@ export default function DoctorConsolePage() {
           </form>
         </div>
       )}
+      {slipAppt && <VisitSlipModal appointment={slipAppt} onClose={() => setSlipAppt(null)} />}
     </AppShell>
   );
 }

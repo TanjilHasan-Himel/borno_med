@@ -3,15 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --bg-canvas: #f7f9f8;
+  --bg-canvas: #f8f8f5;
   --bg-surface: #ffffff;
-  --bg-subtle: #eff4f2;
-  --border-default: #dfe7e4;
-  --text-primary: #11181c;
-  --text-secondary: #526360;
-  --accent: #0f6e6e;
-  --accent-hover: #0b5656;
-  --accent-soft: #e6f3f2;
+  --bg-subtle: #eef0ea;
+  --border-default: #d8ddd7;
+  --text-primary: #141c1a;
+  --text-secondary: #4e5955;
+  --accent: #0c4e46;
+  --accent-hover: #083832;
+  --accent-soft: #e6efec;
 }
 
 @layer base {
@@ -32,18 +32,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hero-glow {
-  background:
-    radial-gradient(60% 55% at 22% 10%, rgba(15, 110, 110, 0.11) 0%, rgba(15, 110, 110, 0) 70%),
-    radial-gradient(45% 45% at 85% 0%, rgba(217, 119, 6, 0.08) 0%, rgba(217, 119, 6, 0) 70%);
-}
-
 @keyframes live-dot {
   0%, 100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.35;
+    opacity: 0.3;
   }
 }
 
@@ -64,7 +58,15 @@
   .no-print {
     display: none !important;
   }
+  .print-only-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    padding: 24px !important;
+    z-index: 9999 !important;
+    overflow: visible !important;
+  }
   body {
-    background: #ffffff;
+    background: #ffffff !important;
   }
 }

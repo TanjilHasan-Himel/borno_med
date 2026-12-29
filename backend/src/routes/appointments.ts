@@ -12,6 +12,14 @@ const createApptSchema = z.object({
   slotId: z.string().uuid(),
   patientId: z.string().uuid().optional(),
   reason: z.string().trim().max(300).optional(),
+  visitType: z.enum(['NEW', 'FOLLOW_UP']).optional(),
+});
+
+const vitalsSchema = z.object({
+  bpReading: z.string().trim().max(16).optional(),
+  pulseBpm: z.coerce.number().int().min(25).max(260).optional(),
+  weightKg: z.coerce.number().min(0.5).max(400).optional(),
+  tempF: z.coerce.number().min(90).max(112).optional(),
 });
 
 const statusUpdateSchema = z.object({
@@ -99,13 +107,26 @@ appointmentsRouter.post(
         [slot.id]
       );
 
+      // Auto-detect FOLLOW_UP if patient visited the same doctor in the last 30 days.
+      let visitType: 'NEW' | 'FOLLOW_UP' = body.visitType ?? 'NEW';
+      if (!body.visitType) {
+        const priorRes = await client.query(
+          `SELECT id FROM appointments
+            WHERE patient_id = $1 AND doctor_id = $2 AND status = 'COMPLETED'
+              AND completed_at >= NOW() - INTERVAL '30 days'
+            LIMIT 1`,
+          [patientId, slot.doctor_id]
+        );
+        if (priorRes.rowCount && priorRes.rowCount > 0) visitType = 'FOLLOW_UP';
+      }
+
       // Unique partial index ux_appointments_active_slot adds a second physical safety net.
       const apptRes = await client.query(
         `INSERT INTO appointments
-           (slot_id, patient_id, doctor_id, branch_id, serial_no, status, reason)
-         VALUES ($1, $2, $3, $4, $5, 'BOOKED', $6)
-         RETURNING id, slot_id, patient_id, doctor_id, branch_id, serial_no, status, reason, version, created_at`,
-        [slot.id, patientId, slot.doctor_id, slot.branch_id, slot.serial_no, body.reason ?? null]
+           (slot_id, patient_id, doctor_id, branch_id, serial_no, status, reason, visit_type)
+         VALUES ($1, $2, $3, $4, $5, 'BOOKED', $6, $7::visit_type_enum)
+         RETURNING id, slot_id, patient_id, doctor_id, branch_id, serial_no, status, reason, visit_type, version, created_at`,
+        [slot.id, patientId, slot.doctor_id, slot.branch_id, slot.serial_no, body.reason ?? null, visitType]
       );
       const appointment = apptRes.rows[0];
 
@@ -204,12 +225,15 @@ appointmentsRouter.get(
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const { rows } = await query(
       `SELECT a.id, a.slot_id, a.patient_id, a.doctor_id, a.branch_id,
-              a.serial_no, a.status, a.reason, a.notes, a.version,
+              a.serial_no, a.status, a.reason, a.notes, a.visit_type, a.version,
+              a.bp_reading, a.pulse_bpm, a.weight_kg, a.temp_f,
               a.checked_in_at, a.started_at, a.completed_at, a.created_at,
               s.slot_date::text AS slot_date, s.start_time::text AS start_time, s.delay_minutes,
               p.full_name AS patient_name, p.mrn AS patient_mrn, p.phone AS patient_phone,
+              p.age_years AS patient_age, p.gender AS patient_gender, p.blood_group AS patient_blood_group,
+              p.allergies AS patient_allergies,
               u.full_name AS doctor_name, d.specialty, d.room_no, d.avg_consult_min,
-              d.emergency_message, b.name AS branch_name,
+              d.emergency_message, b.name AS branch_name, b.code AS branch_code, b.address AS branch_address, b.phone AS branch_phone,
               i.id AS invoice_id, i.invoice_no, i.status AS invoice_status,
               (SELECT COUNT(*)::int
                  FROM appointments a2
@@ -259,6 +283,61 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   COMPLETED: [],
   CANCELLED: [],
 };
+
+appointmentsRouter.patch(
+  '/appointments/:id/vitals',
+  requireAuth,
+  requireRole('RECEPTIONIST', 'DOCTOR', 'ADMIN'),
+  asyncHandler(async (req, res) => {
+    const apptId = req.params.id;
+    const body = vitalsSchema.parse(req.body);
+    const user = req.user!;
+
+    const updated = await withTx(async (client) => {
+      const existingRes = await client.query(`SELECT * FROM appointments WHERE id = $1 FOR UPDATE`, [apptId]);
+      const current = existingRes.rows[0];
+      if (!current) throw new AppError(404, 'NOT_FOUND', 'Appointment not found');
+      if (user.role === 'DOCTOR' && current.doctor_id !== user.doctorId) {
+        throw new AppError(403, 'FORBIDDEN', 'You can only update vitals for your own queue');
+      }
+      if (user.role === 'RECEPTIONIST') assertBranchAccess(user, current.branch_id);
+
+      const apptRes = await client.query(
+        `UPDATE appointments
+            SET bp_reading = COALESCE($1, bp_reading),
+                pulse_bpm = COALESCE($2, pulse_bpm),
+                weight_kg = COALESCE($3, weight_kg),
+                temp_f = COALESCE($4, temp_f),
+                updated_at = NOW()
+          WHERE id = $5
+          RETURNING *`,
+        [body.bpReading ?? null, body.pulseBpm ?? null, body.weightKg ?? null, body.tempF ?? null, apptId]
+      );
+
+      await client.query(
+        `UPDATE patients
+            SET last_bp = COALESCE($1, last_bp),
+                last_pulse_bpm = COALESCE($2, last_pulse_bpm),
+                last_weight_kg = COALESCE($3, last_weight_kg)
+          WHERE id = $4`,
+        [body.bpReading ?? null, body.pulseBpm ?? null, body.weightKg ?? null, current.patient_id]
+      );
+
+      await writeAudit(client, {
+        actor: user,
+        branchId: current.branch_id,
+        entityType: 'appointment',
+        entityId: apptId,
+        action: 'VITALS_RECORDED',
+        after: body,
+      });
+
+      return apptRes.rows[0];
+    });
+
+    res.json({ appointment: updated });
+  })
+);
 
 appointmentsRouter.patch(
   '/appointments/:id/status',

@@ -79,8 +79,13 @@ export interface Patient {
   mrn: string;
   full_name: string;
   phone: string;
+  age_years?: number | null;
   gender: string | null;
   blood_group: string | null;
+  last_bp?: string | null;
+  last_pulse_bpm?: number | null;
+  last_weight_kg?: number | null;
+  allergies?: string | null;
   home_branch_id: string | null;
   home_branch_name?: string | null;
   created_at: string;
@@ -96,6 +101,11 @@ export interface Appointment {
   status: string;
   reason: string | null;
   notes: string | null;
+  visit_type?: 'NEW' | 'FOLLOW_UP';
+  bp_reading?: string | null;
+  pulse_bpm?: number | null;
+  weight_kg?: number | null;
+  temp_f?: number | null;
   version: number;
   slot_date: string;
   start_time: string;
@@ -103,12 +113,19 @@ export interface Appointment {
   patient_name: string;
   patient_mrn: string;
   patient_phone?: string;
+  patient_age?: number | null;
+  patient_gender?: string | null;
+  patient_blood_group?: string | null;
+  patient_allergies?: string | null;
   doctor_name: string;
   specialty: string;
   room_no: string;
   avg_consult_min: number;
   emergency_message: string | null;
   branch_name: string;
+  branch_code?: string;
+  branch_address?: string;
+  branch_phone?: string;
   invoice_id: string | null;
   invoice_no: string | null;
   invoice_status: string | null;
@@ -150,7 +167,11 @@ export interface LabOrder {
   price_bdt: number;
   patient_name: string;
   patient_mrn: string;
+  patient_age?: number | null;
+  patient_gender?: string | null;
   branch_name: string;
+  branch_address?: string;
+  branch_phone?: string;
   last_edited_by_name: string | null;
   reviewed_by_name: string | null;
 }
@@ -213,6 +234,10 @@ export interface AuditLog {
   reason: string | null;
   before_json: Record<string, unknown> | null;
   after_json: Record<string, unknown> | null;
+  geo_country?: string | null;
+  geo_region?: string | null;
+  geo_city?: string | null;
+  ip_hash_short?: string | null;
   created_at: string;
 }
 

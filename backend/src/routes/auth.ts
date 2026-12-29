@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { query, withTx } from '../db/pool';
 import { writeAudit } from '../lib/audit';
+import { extractRequestMeta } from '../lib/request-meta';
 import {
   clearAuthCookie,
   normalizeBdPhone,
@@ -34,8 +35,10 @@ const registerSchema = z.object({
   email: z.string().trim().email().transform((s) => s.toLowerCase()),
   password: z.string().min(8).max(100),
   phone: z.string().trim().min(10).max(20),
+  ageYears: z.coerce.number().int().min(0).max(130).optional(),
   gender: z.enum(['MALE', 'FEMALE', 'OTHER']).optional(),
   bloodGroup: z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']).optional(),
+  allergies: z.string().trim().max(250).optional(),
   homeBranchId: z.string().uuid().optional(),
 });
 
@@ -79,6 +82,19 @@ authRouter.post(
 
     const token = signAuthToken(user.id, user.role);
     setAuthCookie(res, token);
+
+    const meta = extractRequestMeta(req);
+    await withTx(async (client) => {
+      await writeAudit(client, {
+        actor: { id: user.id, role: user.role },
+        branchId: user.branch_id,
+        entityType: 'auth_session',
+        entityId: user.id,
+        action: 'LOGIN_SUCCESS',
+        after: { role: user.role, email: user.email },
+        meta,
+      });
+    });
 
     res.json({
       user: {
@@ -144,15 +160,17 @@ authRouter.post(
         mrn = linked.rows[0].mrn;
       } else {
         const patientRes = await client.query<{ id: string; mrn: string }>(
-          `INSERT INTO patients (user_id, full_name, phone, gender, blood_group, home_branch_id)
-           VALUES ($1, $2, $3, $4, $5, $6)
+          `INSERT INTO patients (user_id, full_name, phone, age_years, gender, blood_group, allergies, home_branch_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            RETURNING id, mrn`,
           [
             userId,
             body.fullName,
             phone,
+            body.ageYears ?? null,
             body.gender ?? null,
             body.bloodGroup ?? null,
+            body.allergies ?? null,
             body.homeBranchId ?? null,
           ]
         );
@@ -167,6 +185,7 @@ authRouter.post(
         entityId: patientId,
         action: existingPhone.rows[0] ? 'PATIENT_PORTAL_LINKED' : 'PATIENT_REGISTERED',
         after: { mrn, fullName: body.fullName, phone },
+        meta: extractRequestMeta(req),
       });
 
       return { userId, patientId, mrn };
