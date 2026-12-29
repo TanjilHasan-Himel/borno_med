@@ -99,7 +99,7 @@ export default function PublicQueuePage() {
       <header className="border-b border-line bg-surface px-4 sm:px-6 py-4">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link href="/">
+            <Link href="/" aria-label="হাসপাতাল টেক Home">
               <BrandLogo compact />
             </Link>
             <div>
@@ -146,7 +146,7 @@ export default function PublicQueuePage() {
               id="branchFilter"
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
-              className="rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink"
+              className="rounded-md border border-line bg-surface pl-3 pr-8 py-1.5 text-sm text-ink"
             >
               <option value="">{labels.all}</option>
               {branches.map((b) => (

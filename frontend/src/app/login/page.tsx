@@ -127,6 +127,7 @@ export default function LoginPage() {
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -142,6 +143,7 @@ export default function LoginPage() {
                 <input
                   id="password"
                   type="password"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   required
                   minLength={mode === 'register' ? 8 : 1}
                   value={password}

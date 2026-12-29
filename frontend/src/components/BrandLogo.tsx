@@ -7,7 +7,7 @@ interface BrandLogoProps {
 
 export function BrandLogo({ compact = false, subtitle = 'Hospital & Diagnostics' }: BrandLogoProps) {
   return (
-    <span className="inline-flex items-center gap-2.5 select-none">
+    <span className="inline-flex items-center gap-2 select-none shrink-0">
       <svg
         viewBox="0 0 64 64"
         fill="none"
@@ -27,12 +27,12 @@ export function BrandLogo({ compact = false, subtitle = 'Hospital & Diagnostics'
         <circle cx="51" cy="15" r="4" fill="#6EE7B7" />
       </svg>
       {!compact && (
-        <span className="leading-none">
-          <span className="block text-[15px] font-bold tracking-tight text-ink font-bn">
+        <span className="leading-none whitespace-nowrap">
+          <span className="block text-[15px] font-bold tracking-normal text-ink font-bn whitespace-nowrap">
             হাসপাতাল টেক<span className="text-brand">.</span>
           </span>
           {subtitle && (
-            <span className="block text-[11px] font-medium text-muted mt-0.5">
+            <span className="hidden sm:block text-[11px] font-medium text-muted mt-0.5 whitespace-nowrap">
               {subtitle}
             </span>
           )}
