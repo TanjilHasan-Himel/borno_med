@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
-import { Hind_Siliguri, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Hind_Siliguri, JetBrains_Mono, Plus_Jakarta_Sans, Tiro_Bangla } from 'next/font/google';
 import { AuthProvider } from '@/lib/auth-context';
 import './globals.css';
 
@@ -10,10 +10,17 @@ const sans = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
-const bn = Hind_Siliguri({
+const bn = Tiro_Bangla({
   subsets: ['bengali', 'latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: '400',
   variable: '--font-bn',
+  display: 'swap',
+});
+
+const bnUi = Hind_Siliguri({
+  subsets: ['bengali', 'latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-bn-ui',
   display: 'swap',
 });
 
@@ -31,7 +38,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${bn.variable} ${mono.variable}`}>
+    <html lang="en" className={`${sans.variable} ${bn.variable} ${bnUi.variable} ${mono.variable}`}>
       <body className="font-sans min-h-screen bg-canvas text-ink">
         <AuthProvider>{children}</AuthProvider>
         <Analytics />

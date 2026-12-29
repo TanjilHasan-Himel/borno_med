@@ -101,8 +101,8 @@ export default function LoginPage() {
           </Link>
         </div>
 
-        <div className="space-y-2">
-          <BrandLogo subtitle="BD Diagnostic Center" />
+        <div className="space-y-2.5">
+          <BrandLogo size="lg" subtitle="BD Diagnostic Center" />
           <h1 className="text-3xl font-semibold text-ink pt-3 tracking-tight">
             {mode === 'login' ? 'Sign in' : 'New patient onboarding'}
           </h1>
@@ -161,7 +161,7 @@ export default function LoginPage() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full border border-line bg-surface px-3 py-2.5 text-sm text-ink"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink"
                     placeholder="e.g. Anika Rahman"
                   />
                 </div>
@@ -174,7 +174,7 @@ export default function LoginPage() {
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full border border-line bg-surface px-3 py-2.5 text-sm font-mono text-ink"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-mono text-ink"
                     placeholder="017XXXXXXXX"
                   />
                 </div>
@@ -191,7 +191,7 @@ export default function LoginPage() {
                     max={130}
                     value={ageYears}
                     onChange={(e) => setAgeYears(e.target.value)}
-                    className="w-full border border-line bg-surface px-3 py-2.5 text-sm tabular"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm tabular"
                     placeholder="32"
                   />
                 </div>
@@ -203,7 +203,7 @@ export default function LoginPage() {
                     id="gender"
                     value={gender}
                     onChange={(e) => setGender(e.target.value as 'MALE' | 'FEMALE' | 'OTHER')}
-                    className="w-full border border-line bg-surface px-3 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm"
                   >
                     <option value="MALE">Male</option>
                     <option value="FEMALE">Female</option>
@@ -218,7 +218,7 @@ export default function LoginPage() {
                     id="blood"
                     value={bloodGroup}
                     onChange={(e) => setBloodGroup(e.target.value)}
-                    className="w-full border border-line bg-surface px-3 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm"
                   >
                     {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => (
                       <option key={g} value={g}>{g}</option>
@@ -234,7 +234,7 @@ export default function LoginPage() {
                   id="allergies"
                   value={allergies}
                   onChange={(e) => setAllergies(e.target.value)}
-                  className="w-full border border-line bg-surface px-3 py-2.5 text-sm"
+                  className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm"
                   placeholder="e.g. Penicillin, Dust (or None)"
                 />
               </div>
@@ -252,7 +252,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-line bg-surface px-3 py-2.5 text-sm text-ink"
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink"
               placeholder="you@haspataltech.demo"
             />
           </div>
@@ -269,7 +269,7 @@ export default function LoginPage() {
               minLength={mode === 'register' ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border border-line bg-surface px-3 py-2.5 text-sm text-ink"
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink"
               placeholder="••••••••"
             />
           </div>
@@ -277,7 +277,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full bg-brand px-5 py-3 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
+            className="w-full rounded-full bg-gradient-to-r from-[#0C4E46] to-[#13796B] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:shadow-md hover:from-[#093D37] hover:to-[#0E5E53] transition-all disabled:opacity-60"
           >
             {submitting
               ? 'Please wait...'
@@ -293,7 +293,7 @@ export default function LoginPage() {
             <p className="text-xs text-muted">
               Demo accounts (password <code className="font-mono text-ink">Demo@1234</code>):
             </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+            <div className="flex flex-wrap gap-2 text-xs">
               {DEMO_ACCOUNTS.map((acct) => (
                 <button
                   key={acct.email}
@@ -304,7 +304,7 @@ export default function LoginPage() {
                     setPassword('Demo@1234');
                     setError(null);
                   }}
-                  className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-brand hover:text-brand"
+                  className="rounded-full border border-line bg-surface px-3.5 py-1.5 font-medium text-ink hover:border-brand/50 hover:bg-brand-soft/60 hover:text-brand transition-colors"
                 >
                   {acct.label}
                 </button>

@@ -73,9 +73,9 @@ export function AppShell({
     <div className="min-h-screen flex bg-canvas">
       {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:w-60 lg:flex-col border-r border-line bg-surface">
-        <div className="px-5 py-4 border-b border-line flex items-center gap-2.5">
+        <div className="px-4 py-4 border-b border-line flex items-center gap-2.5">
           <Link href="/">
-            <BrandLogo />
+            <BrandLogo size="sm" subtitle="Diagnostic Center" />
           </Link>
         </div>
 
