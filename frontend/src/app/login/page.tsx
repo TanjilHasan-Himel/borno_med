@@ -75,7 +75,7 @@ export default function LoginPage() {
           alt="Clinician with stethoscope during patient wellness check"
           className="w-full h-full object-cover opacity-85"
         />
-        <div className="absolute inset-0 bg-ink/45 flex flex-col justify-between p-10 text-white">
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0d1412]/95 via-[#0d1412]/50 to-[#0d1412]/60 flex flex-col justify-between p-10 text-white">
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/90 hover:text-white">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             হাসপাতাল টেক

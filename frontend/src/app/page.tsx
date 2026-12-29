@@ -47,6 +47,9 @@ const COPY = {
     queueLink: 'Full waiting room view',
     queueStandby: 'Live room feed is on standby while the center server connects.',
     branchesTitle: 'Dhaka diagnostic branches',
+    liveLabel: 'Live',
+    standbyLabel: 'Standby',
+    footerSub: 'Hospital & Diagnostics',
     footerNote: 'হাসপাতাল টেক · Fictional patient data for technical assessment.',
   },
   bn: {
@@ -85,6 +88,9 @@ const COPY = {
     queueLink: 'সম্পূর্ণ টিভি বোর্ড',
     queueStandby: 'ক্লিনিক সার্ভারের সাথে সংযোগ হলেই লাইভ সিরিয়াল এখানে দেখা যাবে।',
     branchesTitle: 'আমাদের ঢাকা শাখাসমূহ',
+    liveLabel: 'লাইভ',
+    standbyLabel: 'অপেক্ষমাণ',
+    footerSub: 'ডায়াগনস্টিক ও কেয়ার',
     footerNote: 'হাসপাতাল টেক · কারিগরি মূল্যায়নের জন্য কাল্পনিক রোগীর তথ্য ব্যবহৃত।',
   },
 } as const;
@@ -191,8 +197,8 @@ export default function HomePage() {
               <h1
                 className={`text-4xl sm:text-6xl font-semibold text-ink ${
                   isBn
-                    ? 'leading-[1.32] tracking-normal'
-                    : 'leading-[1.06] tracking-[-0.03em]'
+                    ? 'leading-[1.42] sm:leading-[1.38] tracking-normal'
+                    : 'leading-[1.08] sm:leading-[1.06] tracking-[-0.03em]'
                 }`}
               >
                 {t.headline}
@@ -273,7 +279,7 @@ export default function HomePage() {
                   }`}
                   aria-hidden="true"
                 />
-                {connected ? 'Live' : 'Standby'}
+                {connected ? t.liveLabel : t.standbyLabel}
               </span>
               <Link href="/queue" className="font-semibold text-brand hover:underline">
                 {t.queueLink}
@@ -337,7 +343,7 @@ export default function HomePage() {
             <div className="lg:col-span-6 space-y-5">
               <h2
                 className={`text-2xl sm:text-4xl font-semibold text-ink ${
-                  isBn ? 'leading-[1.35]' : 'leading-[1.15] tracking-tight'
+                  isBn ? 'leading-[1.42] sm:leading-[1.38] tracking-normal' : 'leading-[1.15] sm:leading-[1.15] tracking-tight'
                 }`}
               >
                 {t.sec1Title}
@@ -364,7 +370,7 @@ export default function HomePage() {
               <div className="lg:col-span-6 space-y-5 order-2 lg:order-1">
                 <h2
                   className={`text-2xl sm:text-4xl font-semibold text-ink ${
-                    isBn ? 'leading-[1.35]' : 'leading-[1.15] tracking-tight'
+                    isBn ? 'leading-[1.42] sm:leading-[1.38] tracking-normal' : 'leading-[1.15] sm:leading-[1.15] tracking-tight'
                   }`}
                 >
                   {t.sec2Title}
@@ -435,10 +441,10 @@ export default function HomePage() {
       <footer className="bg-subtle border-t border-line py-12 px-5 sm:px-8">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-end justify-between gap-6">
           <div className="space-y-2">
-            <BrandLogo subtitle="Hospital & Diagnostics" />
+            <BrandLogo subtitle={t.footerSub} />
             <p className="text-xs text-muted">{t.footerNote}</p>
           </div>
-          <div className="text-[11px] text-muted sm:text-right space-y-1 max-w-md">
+          <div className="text-[11px] text-muted sm:text-right space-y-1 max-w-lg">
             <p>
               API Docs: <a href="/api/docs" target="_blank" rel="noreferrer" className="underline">/api/docs</a> · Demo access via{' '}
               <Link href="/login" className="underline">/login</Link>
