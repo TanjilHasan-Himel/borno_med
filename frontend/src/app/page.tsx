@@ -2,13 +2,17 @@
 
 import {
   ArrowRight,
+  ArrowUpRight,
   Building2,
   CalendarCheck,
   Clock,
   FlaskConical,
   Languages,
+  Lock,
+  ReceiptText,
   ShieldCheck,
   Tv,
+  Volume2,
 } from 'lucide-react';
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
@@ -21,42 +25,84 @@ import type { Branch } from '@/lib/types';
 
 const COPY = {
   en: {
+    subtitle: 'Hospital & Diagnostics',
     liveQueue: 'Live Queue',
     apiDocs: 'API Docs',
     openWorkspace: 'Open Workspace',
     signIn: 'Sign in',
-    streamOn: 'Live queue stream connected',
-    streamOff: 'Multi-branch Dhaka network',
-    headline: 'One patient record, live doctor queues, and verified lab reports across every branch.',
-    sub: 'Built for busy diagnostic centers: double-booking-proof appointments, instant serial updates without refreshing, emergency schedule alerts, optimistic-locked lab review, and an append-only billing ledger.',
+    streamOn: 'Live SSE queue connected',
+    streamOff: '3 Dhaka branches · Global MRN',
+    headline: 'Trusted hospital queues, unified records, and verified lab reports.',
+    sub: 'One cohesive system across every branch — double-booking-proof appointments, instant serial updates without refreshing, emergency schedule alerts, and tamper-evident billing.',
     bookBtn: 'Book Appointment',
-    tvBtn: 'Open Live Queue Board',
-    fastestLabel: 'Fastest available right now',
+    tvBtn: 'Live Queue Board',
+    fastestLabel: 'Fastest available now',
     snapshot: 'Now Serving Snapshot',
-    fullTv: 'Full TV board',
-    offlineMsg: 'Connect the database password in backend/.env to stream live room serials.',
+    fullTv: 'Open TV mode',
+    offlineMsg: 'Set your Supabase DB password in backend/.env to stream live serials.',
+    stats: [
+      ['Branches', 'Active diagnostic centers'],
+      ['Doctors', 'Live chamber schedules'],
+      ['Open Slots', 'Bookable today'],
+      ['Zero PII', 'On public TV boards'],
+    ],
+    howEyebrow: 'How it works',
+    howTitle: 'Healthcare operations, minus the chaos',
+    bento1Title: 'Appointments that never double-book',
+    bento1Body:
+      'PostgreSQL row locks and a partial unique index guarantee one confirmed serial per slot even if 10 people click simultaneously.',
+    bento2Title: 'Live serial board + optional call chime',
+    bento2Body:
+      'Doctors advance the queue in one click; lobby screens and patient phones update over SSE with rolling ETA and zero patient names exposed.',
+    bento3Title: 'Optimistic-locked lab report review',
+    bento3Body:
+      'Version checks stop silent overwrites (`409 Conflict`). Draft results stay hidden until a separate pathologist approves and triggers alerts.',
+    bento4Title: 'Append-only BDT billing ledger',
+    bento4Body:
+      'Partial payments, capped discounts with reasons, and validated refunds — server-derived balances with DB immutability triggers.',
     branchesTitle: 'Diagnostic Branches',
-    branchesSub: 'Shared global MRN across all locations',
-    footer: 'হাসপাতাল টেক · All patient records and reports in this demo are fictional.',
+    branchesSub: 'One global patient MRN across Dhaka',
+    footer: 'হাসপাতাল টেক · All patient records, doctors, and reports in this demo are fictional.',
   },
   bn: {
+    subtitle: 'ডায়াগনস্টিক ও কেয়ার',
     liveQueue: 'লাইভ সিরিয়াল',
     apiDocs: 'এপিআই ডক্স',
     openWorkspace: 'ওয়ার্কস্পেস খুলুন',
     signIn: 'লগইন করুন',
-    streamOn: 'লাইভ সিরিয়াল স্ট্রিম চালু আছে',
-    streamOff: 'মাল্টি-ব্রাঞ্চ ঢাকা নেটওয়ার্ক',
-    headline: 'একই রোগীর রেকর্ড, লাইভ ডাক্তার সিরিয়াল এবং যাচাইকৃত ল্যাব রিপোর্ট সব শাখায়।',
-    sub: 'ব্যস্ত ডায়াগনস্টিক সেন্টারের জন্য তৈরি: ডাবল-বুকিং প্রতিরোধ, রিফ্রেশ ছাড়াই লাইভ সিরিয়াল আপডেট, জরুরি সময়সূচি অ্যালার্ট, অপ্টিমিস্টিক লক ল্যাব রিভিউ এবং নিরাপদ বিলিং লেজার।',
+    streamOn: 'লাইভ SSE সিরিয়াল চালু আছে',
+    streamOff: '৩টি ঢাকা শাখা · একক MRN',
+    headline: 'হাসপাতাল সিরিয়াল, রোগীর রেকর্ড ও ল্যাব রিপোর্টের নির্ভরযোগ্য সমাধান।',
+    sub: 'সব শাখায় একই সিস্টেম — ডাবল-বুকিং প্রতিরোধ, রিফ্রেশ ছাড়াই লাইভ সিরিয়াল, জরুরি সময়সূচি অ্যালার্ট এবং নিরাপদ বিলিং লেজার।',
     bookBtn: 'অ্যাপয়েন্টমেন্ট নিন',
-    tvBtn: 'লাইভ টিভি বোর্ড দেখুন',
-    fastestLabel: 'এখন সবচেয়ে কম অপেক্ষার ডাক্তার',
+    tvBtn: 'লাইভ টিভি বোর্ড',
+    fastestLabel: 'এখন সবচেয়ে কম অপেক্ষা',
     snapshot: 'এখন চলছে (লাইভ)',
-    fullTv: 'পূর্ণ বোর্ড',
+    fullTv: 'টিভি মোড',
     offlineMsg: 'লাইভ সিরিয়াল দেখতে backend/.env-এ ডাটাবেস পাসওয়ার্ড যোগ করুন।',
+    stats: [
+      ['শাখা', 'সক্রিয় ডায়াগনস্টিক সেন্টার'],
+      ['ডাক্তার', 'লাইভ চেম্বার শিডিউল'],
+      ['খালি স্লট', 'আজ বুক করা যাবে'],
+      ['জিরো PII', 'পাবলিক টিভি বোর্ডে নিরাপদ'],
+    ],
+    howEyebrow: 'কীভাবে কাজ করে',
+    howTitle: 'স্বাস্থ্যসেবা পরিচালনা, আরও সহজ ও নির্ভরযোগ্য',
+    bento1Title: 'ডাবল-বুকিং মুক্ত অ্যাপয়েন্টমেন্ট',
+    bento1Body:
+      'একই স্লটে ১০ জন একসাথে বুক করলেও PostgreSQL রো-লক ও ইউনিক ইনডেক্সের কারণে ঠিক একজনই সিরিয়াল পাবে।',
+    bento2Title: 'লাইভ সিরিয়াল বোর্ড ও কল চাইম',
+    bento2Body:
+      'ডাক্তার এক ক্লিকে কল করলেই টিভি বোর্ড ও রোগীর স্ক্রিন আপডেট হয় — রোগীর নাম বা ফোন প্রকাশ ছাড়াই।',
+    bento3Title: 'অপ্টিমিস্টিক লক ল্যাব রিভিউ',
+    bento3Body:
+      'একসাথে দুইজন এডিট করলে ওভাররাইট না হয়ে 409 কনফ্লিক্ট দেখায়; প্যাথলজিস্ট অনুমোদনের আগে ড্রাফট লুকানো থাকে।',
+    bento4Title: 'অপরিবর্তনীয় বিলিং লেজার (৳)',
+    bento4Body:
+      'আংশিক পেমেন্ট, কারণসহ ডিসকাউন্ট সীমা এবং রিফান্ড — সব ব্যালেন্স সার্ভার থেকে হিসাব হয়।',
     branchesTitle: 'আমাদের শাখাসমূহ',
-    branchesSub: 'সব শাখায় একটিই গ্লোবাল MRN নম্বর',
-    footer: 'হাসপাতাল টেক · এই ডেমোর সব রোগীর তথ্য ও রিপোর্ট কাল্পনিক।',
+    branchesSub: 'সব শাখায় একই গ্লোবাল MRN',
+    footer: 'হাসপাতাল টেক · এই ডেমোর সব রোগীর তথ্য ও রিপোর্ট সম্পূর্ণ কাল্পনিক।',
   },
 } as const;
 
@@ -73,6 +119,42 @@ export default function HomePage() {
       .catch(() => setBranches([]));
   }, []);
 
+  const displayBranches =
+    branches.length > 0
+      ? branches
+      : [
+          {
+            id: 'fallback-pan',
+            code: 'PAN',
+            name: 'Panthapath Center',
+            address: '14th Floor, Panthapath Signal, Dhaka 1205',
+            phone: '02-55011220',
+            active_doctors: 2,
+            open_slots_today: 0,
+          },
+          {
+            id: 'fallback-dha',
+            code: 'DHA',
+            name: 'Dhanmondi Clinic',
+            address: 'Road 27, Dhanmondi, Dhaka 1209',
+            phone: '02-55011221',
+            active_doctors: 1,
+            open_slots_today: 0,
+          },
+          {
+            id: 'fallback-utt',
+            code: 'UTT',
+            name: 'Uttara Diagnostics',
+            address: 'Sector 7, Jashimuddin Ave, Uttara, Dhaka 1230',
+            phone: '02-55011222',
+            active_doctors: 1,
+            open_slots_today: 0,
+          },
+        ];
+
+  const totalDoctors = displayBranches.reduce((s, b) => s + Number(b.active_doctors ?? 0), 0);
+  const totalOpenSlots = displayBranches.reduce((s, b) => s + Number(b.open_slots_today ?? 0), 0);
+
   const fastestDoctor =
     doctors.length > 0
       ? [...doctors]
@@ -82,229 +164,310 @@ export default function HomePage() {
 
   return (
     <div className={`min-h-screen bg-canvas flex flex-col ${lang === 'bn' ? 'font-bn' : ''}`}>
-      <header className="border-b border-line bg-surface">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      {/* Sticky header with real CTA hierarchy (fixes SasthoTech's non-sticky plain-text CTA) */}
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <Link href="/">
-            <BrandLogo subtitle={lang === 'bn' ? 'ডায়াগনস্টিক ও কেয়ার' : 'Hospital & Diagnostics'} />
+            <BrandLogo subtitle={t.subtitle} />
           </Link>
 
           <nav aria-label="Primary" className="flex items-center gap-2 sm:gap-3 text-sm">
             <button
               type="button"
               onClick={() => setLang((prev) => (prev === 'en' ? 'bn' : 'en'))}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-subtle px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-brand"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand transition-colors"
               aria-label="Toggle language"
             >
               <Languages className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
               {lang === 'en' ? 'বাংলা' : 'EN'}
             </button>
-            <Link href="/queue" className="text-muted hover:text-ink font-medium hidden sm:inline">
+            <Link
+              href="/queue"
+              className="text-muted hover:text-ink font-medium hidden sm:inline px-2"
+            >
               {t.liveQueue}
             </Link>
             <a
               href="/api/docs"
               target="_blank"
               rel="noreferrer"
-              className="text-muted hover:text-ink font-medium hidden md:inline"
+              className="text-muted hover:text-ink font-medium hidden md:inline px-2"
             >
               {t.apiDocs}
             </a>
-            {user ? (
-              <Link
-                href={roleHomePath(user.role)}
-                className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-hover"
-              >
-                {t.openWorkspace}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            ) : (
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3.5 py-2 text-sm font-medium text-white hover:bg-brand-hover"
-              >
-                {t.signIn}
-              </Link>
-            )}
+            <Link
+              href={user ? roleHomePath(user.role) : '/login'}
+              className="inline-flex items-center gap-2 rounded-full bg-brand pl-4 pr-2 py-1.5 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
+            >
+              <span>{user ? t.openWorkspace : t.signIn}</span>
+              <span className="h-6 w-6 rounded-full bg-white text-brand flex items-center justify-center">
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </span>
+            </Link>
           </nav>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-12">
-        <section className="grid lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  connected ? 'bg-emerald-600 animate-live-dot' : 'bg-amber-500'
-                }`}
-                aria-hidden="true"
-              />
-              {connected ? t.streamOn : t.streamOff}
-            </div>
+      <main className="flex-1">
+        {/* Atmospheric soft-glow hero matching the unified app palette */}
+        <section className="hero-glow border-b border-line/70">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-12 sm:pt-16 sm:pb-14 space-y-10">
+            <div className="grid lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-7 space-y-5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      connected ? 'bg-emerald-600 animate-live-dot' : 'bg-amber-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {connected ? t.streamOn : t.streamOff}
+                </div>
 
-            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-ink leading-[1.15]">
-              {t.headline}
-            </h1>
+                <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-ink leading-[1.15] text-balance">
+                  {t.headline}
+                </h1>
 
-            <p className="text-base text-muted max-w-2xl leading-relaxed">{t.sub}</p>
+                <p className="text-base text-muted max-w-2xl leading-relaxed">{t.sub}</p>
 
-            {fastestDoctor && (
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-md border border-teal-200 bg-brand-soft px-3.5 py-2 text-xs text-ink">
-                <Clock className="h-3.5 w-3.5 text-brand shrink-0" aria-hidden="true" />
-                <span className="font-semibold text-brand">{t.fastestLabel}:</span>
-                <span className="font-medium">{fastestDoctor.doctorName}</span>
-                <span className="text-muted">({fastestDoctor.branchName})</span>
-                <span className="font-mono font-semibold tabular text-brand">
-                  ~{fastestDoctor.estimatedWaitMin}m
-                </span>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-3 pt-1">
-              <Link
-                href={user?.role === 'PATIENT' ? '/patient' : '/login'}
-                className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
-              >
-                <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-                {t.bookBtn}
-              </Link>
-              <Link
-                href="/queue"
-                className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-subtle"
-              >
-                <Tv className="h-4 w-4 text-brand" aria-hidden="true" />
-                {t.tvBtn}
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 rounded-lg border border-line bg-surface divide-y divide-line">
-            <div className="px-4 py-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-ink">{t.snapshot}</span>
-              <Link href="/queue" className="text-xs font-medium text-brand hover:underline">
-                {t.fullTv}
-              </Link>
-            </div>
-            {doctors.length === 0 ? (
-              <div className="px-4 py-8 text-sm text-muted text-center">{t.offlineMsg}</div>
-            ) : (
-              doctors.slice(0, 4).map((doc) => (
-                <div key={doc.doctorId} className="px-4 py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink truncate">{doc.doctorName}</p>
-                    <p className="text-xs text-muted truncate">
-                      {doc.branchName} · {doc.roomNo}
-                    </p>
+                {fastestDoctor && (
+                  <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-teal-200 bg-brand-soft px-3.5 py-1.5 text-xs text-ink">
+                    <Clock className="h-3.5 w-3.5 text-brand shrink-0" aria-hidden="true" />
+                    <span className="font-semibold text-brand">{t.fastestLabel}:</span>
+                    <span className="font-medium">{fastestDoctor.doctorName}</span>
+                    <span className="text-muted">({fastestDoctor.branchName})</span>
+                    <span className="font-mono font-semibold tabular text-brand">
+                      ~{fastestDoctor.estimatedWaitMin}m
+                    </span>
                   </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-mono text-lg font-bold text-brand tabular leading-none">
-                      {doc.nowServingSerial ? `#${String(doc.nowServingSerial).padStart(2, '0')}` : '—'}
-                    </p>
-                    <p className="text-[11px] text-muted mt-0.5 tabular">
-                      {doc.waitingCount + doc.bookedCount} ahead · ~{doc.estimatedWaitMin}m
-                    </p>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+                )}
 
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-ink">{t.branchesTitle}</h2>
-            <span className="text-xs text-muted">{t.branchesSub}</span>
-          </div>
-          <div className="grid sm:grid-cols-3 gap-4">
-            {(branches.length > 0
-              ? branches
-              : [
-                  {
-                    id: 'fallback-pan',
-                    code: 'PAN',
-                    name: 'Panthapath Center',
-                    address: '14th Floor, Panthapath Signal, Dhaka 1205',
-                    phone: '02-55011220',
-                    active_doctors: 2,
-                    open_slots_today: 0,
-                  },
-                  {
-                    id: 'fallback-dha',
-                    code: 'DHA',
-                    name: 'Dhanmondi Clinic',
-                    address: 'Road 27, Dhanmondi, Dhaka 1209',
-                    phone: '02-55011221',
-                    active_doctors: 1,
-                    open_slots_today: 0,
-                  },
-                  {
-                    id: 'fallback-utt',
-                    code: 'UTT',
-                    name: 'Uttara Diagnostics',
-                    address: 'Sector 7, Jashimuddin Ave, Uttara, Dhaka 1230',
-                    phone: '02-55011222',
-                    active_doctors: 1,
-                    open_slots_today: 0,
-                  },
-                ]
-            ).map((branch) => (
-              <div key={branch.id} className="rounded-lg border border-line bg-surface p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-brand bg-brand-soft px-2 py-0.5 rounded">
-                    <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    {branch.code}
-                  </span>
-                  <span className="text-xs text-muted tabular">
-                    {branch.active_doctors ?? 0} doctors
-                  </span>
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-ink">{branch.name}</h3>
-                  <p className="text-xs text-muted mt-1">{branch.address}</p>
-                </div>
-                <div className="pt-2 border-t border-line flex items-center justify-between text-xs">
-                  <span className="font-mono text-muted">{branch.phone}</span>
-                  <span className="font-medium text-ink tabular">
-                    {branch.open_slots_today ?? 0} open today
-                  </span>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Link
+                    href={user?.role === 'PATIENT' ? '/patient' : '/login'}
+                    className="inline-flex items-center gap-2.5 rounded-full bg-brand pl-5 pr-2 py-2 text-sm font-semibold text-white hover:bg-brand-hover transition-colors"
+                  >
+                    <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>{t.bookBtn}</span>
+                    <span className="h-6 w-6 rounded-full bg-white text-brand flex items-center justify-center">
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </Link>
+                  <Link
+                    href="/queue"
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:border-brand transition-colors"
+                  >
+                    <Tv className="h-4 w-4 text-brand" aria-hidden="true" />
+                    {t.tvBtn}
+                  </Link>
                 </div>
               </div>
-            ))}
+
+              {/* Live zero-PII queue preview panel (unified teal palette, no fake screenshots) */}
+              <div className="lg:col-span-5 rounded-xl border border-line bg-surface overflow-hidden">
+                <div className="px-4 py-3 border-b border-line bg-subtle/60 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-ink">{t.snapshot}</span>
+                  <Link
+                    href="/queue"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                  >
+                    {t.fullTv}
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+                {doctors.length === 0 ? (
+                  <div className="px-5 py-9 text-sm text-muted text-center space-y-2">
+                    <p>{t.offlineMsg}</p>
+                    <p className="font-mono text-xs text-ink/70">GET /api/events/queue (SSE)</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-line">
+                    {doctors.slice(0, 4).map((doc) => (
+                      <div
+                        key={doc.doctorId}
+                        className="px-4 py-3 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-ink truncate">{doc.doctorName}</p>
+                          <p className="text-xs text-muted truncate">
+                            {doc.branchName} · {doc.roomNo}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono text-lg font-bold text-brand tabular leading-none">
+                            {doc.nowServingSerial
+                              ? `#${String(doc.nowServingSerial).padStart(2, '0')}`
+                              : '—'}
+                          </p>
+                          <p className="text-[11px] text-muted mt-0.5 tabular">
+                            {doc.waitingCount + doc.bookedCount} ahead · ~{doc.estimatedWaitMin}m
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 4-column hairline stats strip (inspired by SasthoTech, strictly factual live counts) */}
+            <div className="rounded-xl border border-line bg-surface grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-line overflow-hidden">
+              {[
+                { val: String(displayBranches.length), idx: 0 },
+                { val: String(totalDoctors), idx: 1 },
+                { val: String(totalOpenSlots), idx: 2 },
+                { val: '100%', idx: 3 },
+              ].map((stat) => (
+                <div key={stat.idx} className="px-5 py-4 text-center">
+                  <p className="font-mono text-2xl sm:text-3xl font-bold text-brand tabular leading-none">
+                    {stat.val}
+                  </p>
+                  <p className="text-xs font-semibold text-ink mt-1.5">{t.stats[stat.idx][0]}</p>
+                  <p className="text-[11px] text-muted">{t.stats[stat.idx][1]}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="grid sm:grid-cols-3 gap-4 pt-2">
-          <div className="rounded-lg border border-line bg-surface p-4 flex gap-3">
-            <ShieldCheck className="h-5 w-5 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Atomic Concurrency Control</h3>
-              <p className="text-xs text-muted mt-1">
-                Row locks and partial unique indexes guarantee one confirmed booking per slot under
-                simultaneous load.
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-14">
+          {/* Asymmetric 2x2 Bento Grid (clean unified teal + subtle amber tint, zero mismatched screenshots) */}
+          <section className="space-y-5">
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+                {t.howEyebrow}
               </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight text-balance">
+                {t.howTitle}
+              </h2>
             </div>
-          </div>
-          <div className="rounded-lg border border-line bg-surface p-4 flex gap-3">
-            <FlaskConical className="h-5 w-5 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Verified Report Pipeline</h3>
-              <p className="text-xs text-muted mt-1">
-                Optimistic version locking prevents overwritten edits, and pathologists approve
-                separately from lab entry.
-              </p>
+
+            <div className="grid md:grid-cols-12 gap-4">
+              <article className="md:col-span-5 rounded-xl border border-line bg-brand-soft/60 p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-2">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-surface border border-teal-200 text-brand">
+                    <Lock className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">{t.bento1Title}</h3>
+                  <p className="text-sm text-muted leading-relaxed">{t.bento1Body}</p>
+                </div>
+                <div className="rounded-lg border border-teal-200/80 bg-surface px-3.5 py-2.5 flex items-center justify-between text-xs font-mono">
+                  <span className="text-muted">10 parallel clicks</span>
+                  <span className="font-semibold text-emerald-700">1 × 201 · 9 × 409</span>
+                </div>
+              </article>
+
+              <article className="md:col-span-7 rounded-xl border border-line bg-surface p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-2">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                    <Tv className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">{t.bento2Title}</h3>
+                  <p className="text-sm text-muted leading-relaxed max-w-xl">{t.bento2Body}</p>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-subtle px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-2xl font-bold text-brand tabular">#04</span>
+                    <div className="text-xs">
+                      <p className="font-semibold text-ink">Room 204 · Panthapath</p>
+                      <p className="text-muted">Zero name / phone leaked on TV</p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/queue"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t.fullTv}
+                  </Link>
+                </div>
+              </article>
+
+              <article className="md:col-span-7 rounded-xl border border-line bg-surface p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-2">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                    <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">{t.bento3Title}</h3>
+                  <p className="text-sm text-muted leading-relaxed max-w-xl">{t.bento3Body}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
+                  {['ORDERED', 'COLLECTED', 'PROCESSING', 'PENDING_REVIEW', 'APPROVED'].map(
+                    (step, i, arr) => (
+                      <React.Fragment key={step}>
+                        <span
+                          className={`rounded border px-2 py-1 ${
+                            step === 'APPROVED'
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 font-semibold'
+                              : step === 'PENDING_REVIEW'
+                                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                : 'border-line bg-subtle text-muted'
+                          }`}
+                        >
+                          {step}
+                        </span>
+                        {i < arr.length - 1 && <span className="text-muted">→</span>}
+                      </React.Fragment>
+                    )
+                  )}
+                </div>
+              </article>
+
+              <article className="md:col-span-5 rounded-xl border border-line bg-subtle p-6 flex flex-col justify-between gap-5">
+                <div className="space-y-2">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-surface border border-line text-brand">
+                    <ReceiptText className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">{t.bento4Title}</h3>
+                  <p className="text-sm text-muted leading-relaxed">{t.bento4Body}</p>
+                </div>
+                <div className="rounded-lg border border-line bg-surface px-3.5 py-2.5 flex items-center justify-between text-xs font-mono tabular">
+                  <span className="text-muted">PAYMENT + REFUND</span>
+                  <span className="font-semibold text-ink">Immutable trigger</span>
+                </div>
+              </article>
             </div>
-          </div>
-          <div className="rounded-lg border border-line bg-surface p-4 flex gap-3">
-            <Tv className="h-5 w-5 text-brand shrink-0 mt-0.5" aria-hidden="true" />
-            <div>
-              <h3 className="text-sm font-semibold text-ink">Zero-PII Live Queue + Chime</h3>
-              <p className="text-xs text-muted mt-1">
-                Waiting-room screens stream serials, rolling ETAs, and optional call chimes without
-                exposing patient names or phone numbers.
-              </p>
+          </section>
+
+          {/* Diagnostic Branches */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-ink">{t.branchesTitle}</h2>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted">
+                <ShieldCheck className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                {t.branchesSub}
+              </span>
             </div>
-          </div>
-        </section>
+            <div className="grid sm:grid-cols-3 gap-4">
+              {displayBranches.map((branch) => (
+                <div
+                  key={branch.id}
+                  className="rounded-xl border border-line bg-surface p-5 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-brand bg-brand-soft px-2 py-0.5 rounded">
+                      <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {branch.code}
+                    </span>
+                    <span className="text-xs text-muted tabular">
+                      {branch.active_doctors ?? 0} doctors
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-ink">{branch.name}</h3>
+                    <p className="text-xs text-muted mt-1">{branch.address}</p>
+                  </div>
+                  <div className="pt-2 border-t border-line flex items-center justify-between text-xs">
+                    <span className="font-mono text-muted">{branch.phone}</span>
+                    <span className="font-medium text-ink tabular">
+                      {branch.open_slots_today ?? 0} open today
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
       </main>
 
       <footer className="border-t border-line bg-surface py-5 px-4 sm:px-6 text-center text-xs text-muted font-bn">
