@@ -2,8 +2,9 @@
 
 import { jsPDF } from 'jspdf';
 import { Download, Printer, X } from 'lucide-react';
-import { QRCodeCanvas } from 'qrcode.react';
-import React, { useRef, useState } from 'react';
+import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BarcodeSvg, drawVectorBarcodePdf } from './BarcodeSvg';
 import { BrandLogo } from './BrandLogo';
 import { formatDateTime } from '@/lib/format';
@@ -21,6 +22,11 @@ export function LabReportModal({
   const verifyUrl = `${origin}/patient?report=${encodeURIComponent(report.order_no)}`;
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleDownloadPdf = () => {
     setDownloading(true);
@@ -160,7 +166,7 @@ export function LabReportModal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
@@ -206,7 +212,8 @@ export function LabReportModal({
             </div>
           </div>
           <div className="bg-white p-1.5 border border-line rounded text-center">
-            <QRCodeCanvas ref={qrCanvasRef} value={verifyUrl} size={60} level="M" />
+            <QRCodeSVG value={verifyUrl} size={60} level="M" />
+            <QRCodeCanvas ref={qrCanvasRef} value={verifyUrl} size={140} level="M" className="hidden" />
             <p className="text-[9px] font-mono text-muted mt-0.5">VERIFY</p>
           </div>
         </div>
@@ -297,4 +304,7 @@ export function LabReportModal({
       </div>
     </div>
   );
+
+  if (!mounted) return null;
+  return createPortal(modalContent, document.body);
 }
