@@ -74,11 +74,13 @@ export default function ReceptionPage() {
 
   const loadData = useCallback(async (search = '') => {
     try {
+      const docQuery =
+        user?.role === 'RECEPTIONIST' && user.branchId ? `?branchId=${user.branchId}` : '';
       const [pRes, dRes, iRes, aRes, logRes, nRes] = await Promise.all([
         apiFetch<{ patients: Patient[] }>(
           `/api/patients${search ? `?q=${encodeURIComponent(search)}` : ''}`
         ),
-        apiFetch<{ doctors: Doctor[] }>('/api/doctors'),
+        apiFetch<{ doctors: Doctor[] }>(`/api/doctors${docQuery}`),
         apiFetch<{ invoices: Invoice[] }>('/api/invoices'),
         apiFetch<{ totals: Record<string, number>; branches: BranchAnalytics[] }>(
           '/api/analytics/summary'
@@ -88,7 +90,9 @@ export default function ReceptionPage() {
       ]);
       setPatients(pRes.patients);
       setDoctors(dRes.doctors);
-      setWalkDocId((prev) => prev || dRes.doctors[0]?.id || '');
+      setWalkDocId((prev) =>
+        dRes.doctors.some((d) => d.id === prev) ? prev : (dRes.doctors[0]?.id ?? '')
+      );
       setInvoices(iRes.invoices);
       setTotals(aRes.totals);
       setBranches(aRes.branches);
@@ -99,7 +103,7 @@ export default function ReceptionPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (user && ['RECEPTIONIST', 'ADMIN'].includes(user.role)) {
@@ -107,12 +111,24 @@ export default function ReceptionPage() {
     }
   }, [user, loadData]);
 
+  const loadWalkSlots = useCallback(async (docId: string) => {
+    if (!docId) {
+      setSlots([]);
+      return;
+    }
+    try {
+      const res = await apiFetch<{ slots: Slot[] }>(
+        `/api/slots?doctorId=${docId}&date=${todayIso()}`
+      );
+      setSlots(res.slots.filter((s) => s.status === 'OPEN'));
+    } catch {
+      setSlots([]);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!walkDocId) return;
-    void apiFetch<{ slots: Slot[] }>(`/api/slots?doctorId=${walkDocId}&date=${todayIso()}`)
-      .then((res) => setSlots(res.slots.filter((s) => s.status === 'OPEN')))
-      .catch(() => setSlots([]));
-  }, [walkDocId]);
+    void loadWalkSlots(walkDocId);
+  }, [walkDocId, loadWalkSlots]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,7 +200,7 @@ export default function ReceptionPage() {
       );
       setWalkPatient(null);
       setWalkSlotId('');
-      await loadData();
+      await Promise.all([loadData(), loadWalkSlots(walkDocId)]);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setConflictMsg(err.message);
@@ -398,7 +414,11 @@ export default function ReceptionPage() {
                         <td className="px-4 py-3 text-right">
                           <button
                             type="button"
-                            onClick={() => setWalkPatient(p)}
+                            onClick={() => {
+                              setWalkPatient(p);
+                              setWalkSlotId('');
+                              void loadWalkSlots(walkDocId);
+                            }}
                             className="rounded border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink hover:border-brand"
                           >
                             Book Walk-In
@@ -731,7 +751,10 @@ export default function ReceptionPage() {
               <select
                 id="wDoc"
                 value={walkDocId}
-                onChange={(e) => setWalkDocId(e.target.value)}
+                onChange={(e) => {
+                  setWalkDocId(e.target.value);
+                  setWalkSlotId('');
+                }}
                 className="w-full rounded-md border border-line px-3 py-2 text-sm"
               >
                 {doctors.map((d) => (

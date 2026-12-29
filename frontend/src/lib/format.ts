@@ -21,17 +21,15 @@ export function formatDateTime(iso: string | null): string {
   });
 }
 
+const dhakaDateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' });
+
 export function todayIso(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+  return dhakaDateFmt.format(new Date());
 }
 
 export function addDaysIso(days: number): string {
-  const now = new Date();
-  now.setDate(now.getDate() + days);
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+  const [y, m, d] = todayIso().split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 export function roleHomePath(role: string): string {

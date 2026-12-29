@@ -105,6 +105,10 @@ export default function PatientPortalPage() {
   }, [doctorId, date]);
 
   useEffect(() => {
+    setSelectedSlot('');
+  }, [branchId, doctorId, date]);
+
+  useEffect(() => {
     void loadSlots();
   }, [loadSlots]);
 

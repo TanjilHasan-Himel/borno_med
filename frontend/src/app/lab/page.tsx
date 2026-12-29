@@ -2,7 +2,7 @@
 
 import { CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { ConflictBanner } from '@/components/ConflictBanner';
 import { EmptyState, SkeletonRows } from '@/components/EmptyState';
@@ -28,6 +28,7 @@ export default function LabConsolePage() {
   const [orders, setOrders] = useState<LabOrder[]>([]);
   const [filter, setFilter] = useState<string>('ALL');
   const [selected, setSelected] = useState<LabOrder | null>(null);
+  const selectedIdRef = useRef<string | null>(null);
   const [draftVersion, setDraftVersion] = useState<number>(1);
   const [sampleCode, setSampleCode] = useState('');
   const [resultValue, setResultValue] = useState('');
@@ -48,7 +49,8 @@ export default function LabConsolePage() {
     }
   }, [authLoading, user, router]);
 
-  const hydrateOrder = (order: LabOrder) => {
+  const hydrateOrder = useCallback((order: LabOrder) => {
+    selectedIdRef.current = order.id;
     setSelected(order);
     setDraftVersion(order.version);
     setSampleCode(order.sample_code || '');
@@ -56,32 +58,37 @@ export default function LabConsolePage() {
     setResultSummary(order.result_summary || '');
     setReason('');
     setConflictState(null);
-  };
-
-  const loadOrders = useCallback(async (activeFilter: string) => {
-    try {
-      const qs = activeFilter === 'ALL' ? '' : `?status=${activeFilter}`;
-      const res = await apiFetch<{ labOrders: LabOrder[] }>(`/api/lab-orders${qs}`);
-      setOrders(res.labOrders);
-      setSelected((prev) => {
-        if (prev && res.labOrders.some((o) => o.id === prev.id)) return prev;
-        const first = res.labOrders[0] ?? null;
-        if (first) {
-          setDraftVersion(first.version);
-          setSampleCode(first.sample_code || '');
-          setResultValue(first.result_value || '');
-          setResultSummary(first.result_summary || '');
-          setReason('');
-          setConflictState(null);
-        }
-        return first;
-      });
-    } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load lab orders');
-    } finally {
-      setLoading(false);
-    }
   }, []);
+
+  const syncOrders = useCallback(
+    (labOrders: LabOrder[], currentSelectedId: string | null) => {
+      setOrders(labOrders);
+      const next = labOrders.find((o) => o.id === currentSelectedId) ?? labOrders[0] ?? null;
+      if (next) {
+        hydrateOrder(next);
+      } else {
+        selectedIdRef.current = null;
+        setSelected(null);
+        setConflictState(null);
+      }
+    },
+    [hydrateOrder]
+  );
+
+  const loadOrders = useCallback(
+    async (activeFilter: string) => {
+      try {
+        const qs = activeFilter === 'ALL' ? '' : `?status=${activeFilter}`;
+        const res = await apiFetch<{ labOrders: LabOrder[] }>(`/api/lab-orders${qs}`);
+        syncOrders(res.labOrders, selectedIdRef.current);
+      } catch (err) {
+        setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load lab orders');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [syncOrders]
+  );
 
   useEffect(() => {
     if (user && ['LAB_TECH', 'PATHOLOGIST', 'ADMIN'].includes(user.role)) {
@@ -92,11 +99,7 @@ export default function LabConsolePage() {
   const reloadSelected = async () => {
     const qs = filter === 'ALL' ? '' : `?status=${filter}`;
     const res = await apiFetch<{ labOrders: LabOrder[] }>(`/api/lab-orders${qs}`);
-    setOrders(res.labOrders);
-    if (selected) {
-      const fresh = res.labOrders.find((o) => o.id === selected.id);
-      if (fresh) hydrateOrder(fresh);
-    }
+    syncOrders(res.labOrders, selected?.id ?? selectedIdRef.current);
   };
 
   const mutateOrder = async (nextStatus?: string) => {
@@ -118,7 +121,6 @@ export default function LabConsolePage() {
         }),
       });
       await reloadSelected();
-      setDraftVersion(res.labOrder.version);
       setSuccessMsg(
         `Saved ${res.labOrder.order_no} (now v${res.labOrder.version}, status ${res.labOrder.status}).`
       );

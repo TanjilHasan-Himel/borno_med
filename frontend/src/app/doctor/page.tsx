@@ -125,6 +125,8 @@ export default function DoctorConsolePage() {
     }
   };
 
+  const activeDoc = doctors.find((d) => d.id === selectedDoctorId);
+
   const handleOrderLab = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!labModalPatient || !selectedTestId) return;
@@ -135,7 +137,11 @@ export default function DoctorConsolePage() {
         '/api/lab-orders',
         {
           method: 'POST',
-          body: JSON.stringify({ patientId: labModalPatient.id, testId: selectedTestId }),
+          body: JSON.stringify({
+            patientId: labModalPatient.id,
+            testId: selectedTestId,
+            ...(activeDoc?.branch_id ? { branchId: activeDoc.branch_id } : {}),
+          }),
         }
       );
       setSuccessMsg(
@@ -156,7 +162,6 @@ export default function DoctorConsolePage() {
     );
   }
 
-  const activeDoc = doctors.find((d) => d.id === selectedDoctorId);
   const inConsult = appointments.find((a) => a.status === 'IN_CONSULT');
   const queueList = appointments.filter((a) =>
     ['WAITING', 'BOOKED', 'DELAYED', 'SKIPPED'].includes(a.status)
