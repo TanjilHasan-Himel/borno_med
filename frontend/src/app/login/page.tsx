@@ -71,9 +71,9 @@ export default function LoginPage() {
       {/* Editorial photo panel */}
       <div className="hidden lg:block lg:col-span-5 relative bg-ink overflow-hidden">
         <img
-          src="/images/doctor-consult.jpg"
-          alt="Clinician with stethoscope during patient wellness check"
-          className="w-full h-full object-cover opacity-85"
+          src="/images/hospital-ext.jpg"
+          alt="Modern sunlit medical center atrium"
+          className="w-full h-full object-cover opacity-90"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0d1412]/95 via-[#0d1412]/50 to-[#0d1412]/60 flex flex-col justify-between p-10 text-white">
           <Link href="/" className="inline-flex items-center gap-2 text-sm text-white/90 hover:text-white">
@@ -130,6 +130,8 @@ export default function LoginPage() {
             type="button"
             onClick={() => {
               setMode('register');
+              setEmail('');
+              setPassword('');
               setError(null);
             }}
             className={`pb-2.5 font-medium border-b-2 ${
@@ -285,29 +287,31 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Quiet reviewer quick-fill strip (flat, unboxed) */}
-        <div className="pt-4 border-t border-line space-y-2.5">
-          <p className="text-xs text-muted">
-            Demo accounts (password <code className="font-mono text-ink">Demo@1234</code>):
-          </p>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-            {DEMO_ACCOUNTS.map((acct) => (
-              <button
-                key={acct.email}
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setEmail(acct.email);
-                  setPassword('Demo@1234');
-                  setError(null);
-                }}
-                className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-brand hover:text-brand"
-              >
-                {acct.label}
-              </button>
-            ))}
+        {/* Quiet reviewer quick-fill strip (login mode only) */}
+        {mode === 'login' && (
+          <div className="pt-4 border-t border-line space-y-2.5">
+            <p className="text-xs text-muted">
+              Demo accounts (password <code className="font-mono text-ink">Demo@1234</code>):
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+              {DEMO_ACCOUNTS.map((acct) => (
+                <button
+                  key={acct.email}
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setEmail(acct.email);
+                    setPassword('Demo@1234');
+                    setError(null);
+                  }}
+                  className="font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-brand hover:text-brand"
+                >
+                  {acct.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

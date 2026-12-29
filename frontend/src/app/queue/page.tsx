@@ -190,8 +190,8 @@ export default function PublicQueuePage() {
             </div>
             <div className="lg:col-span-6 aspect-[16/10] overflow-hidden bg-subtle">
               <img
-                src="/images/clinic-lobby.jpg"
-                alt="Sunlit diagnostic clinic corridor"
+                src="/images/hospital-ext.jpg"
+                alt="Sunlit modern medical center atrium"
                 className="w-full h-full object-cover"
               />
             </div>

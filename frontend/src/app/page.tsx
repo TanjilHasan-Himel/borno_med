@@ -232,8 +232,8 @@ export default function HomePage() {
             <div className="lg:col-span-6">
               <div className="aspect-[16/10] w-full overflow-hidden bg-subtle">
                 <img
-                  src="/images/clinic-lobby.jpg"
-                  alt="Modern sunlit clinic corridor with warm timber and pale stone walls"
+                  src="/images/hospital-ext.jpg"
+                  alt="Sunlit modern medical center atrium with glass curtain wall and waiting lounge"
                   className="w-full h-full object-cover object-center"
                 />
               </div>
@@ -389,8 +389,8 @@ export default function HomePage() {
               </div>
               <div className="lg:col-span-6 aspect-[4/3] overflow-hidden bg-subtle order-1 lg:order-2">
                 <img
-                  src="/images/doctor-test.jpg"
-                  alt="Clinician presenting a diagnostic test cassette beside a stethoscope"
+                  src="/images/lab-navy.jpg"
+                  alt="Clinical laboratory specialist inspecting a pathology sample under a microscope"
                   className="w-full h-full object-cover object-center"
                 />
               </div>
@@ -450,7 +450,7 @@ export default function HomePage() {
               <Link href="/login" className="underline">/login</Link>
             </p>
             <p>
-              Photography: NIH (public domain); clinic &amp; diagnostic scenes by nenadstojkovicart (CC BY 2.0 via Flickr).
+              Photography: NIH &amp; NavyMedicine (public domain); NYU Medical Center atrium by Joe Shlabotnik (CC BY 2.0 via Flickr).
             </p>
           </div>
         </div>
