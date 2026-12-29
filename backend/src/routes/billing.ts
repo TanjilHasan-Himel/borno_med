@@ -88,6 +88,7 @@ async function lockInvoiceLedger(client: PoolClient, invoiceId: string): Promise
 billingRouter.get(
   '/',
   requireAuth,
+  requireRole('PATIENT', 'RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const user = req.user!;
     const params: unknown[] = [];
@@ -145,6 +146,7 @@ billingRouter.get(
 billingRouter.get(
   '/:id',
   requireAuth,
+  requireRole('PATIENT', 'RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const invoiceId = req.params.id;
     const { rows } = await query(

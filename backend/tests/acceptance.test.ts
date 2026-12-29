@@ -494,4 +494,62 @@ describeDb('CareBridge acceptance & regression suite (seeded + live PostgreSQL)'
     expect(batchApproveRes.body.approvedCount).toBe(2);
     expect(batchApproveRes.body.labOrders.every((o: { status: string }) => o.status === 'APPROVED')).toBe(true);
   });
+
+  it('enforces billing RBAC, staff directory isolation, and actor-scoped audit logs', async () => {
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'admin@haspataltech.demo', password: DEMO_PASSWORD });
+    const labLogin = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'lab@haspataltech.demo', password: DEMO_PASSWORD });
+    const adminToken = adminLogin.body.token as string;
+    const labToken = labLogin.body.token as string;
+
+    // Doctor and Lab Tech must NOT read branch billing invoices (403)
+    expect(
+      (await request(app).get('/api/invoices').set('Authorization', `Bearer ${doctorToken}`)).status
+    ).toBe(403);
+    expect(
+      (await request(app).get('/api/invoices').set('Authorization', `Bearer ${labToken}`)).status
+    ).toBe(403);
+
+    // Patient must NOT list or create staff accounts (403)
+    expect(
+      (await request(app).get('/api/staff').set('Authorization', `Bearer ${patientToken}`)).status
+    ).toBe(403);
+
+    // Personal audit log endpoint works for authenticated user and isolates rows
+    const myAudit = await request(app)
+      .get('/api/audit-logs/me')
+      .set('Authorization', `Bearer ${patientToken}`);
+    expect(myAudit.status).toBe(200);
+    expect(Array.isArray(myAudit.body.auditLogs)).toBe(true);
+    expect(
+      myAudit.body.auditLogs.every(
+        (row: { actor_role: string; entity_type: string; entity_id: string }) =>
+          row.actor_role === 'PATIENT' ||
+          (row.entity_type === 'patient' && row.entity_id === registeredPatientId)
+      )
+    ).toBe(true);
+
+    // Admin can list staff & onboard a branch staff member (cleaned up in afterAll)
+    const staffList = await request(app)
+      .get('/api/staff')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(staffList.status).toBe(200);
+    expect(Array.isArray(staffList.body.staff)).toBe(true);
+
+    const staffRes = await request(app)
+      .post('/api/staff')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        fullName: `Staff Test ${runId}`,
+        email: `staff-${runId}@bddiagnostic.demo`,
+        password: 'StaffPass@123',
+        role: 'LAB_TECH',
+        branchId: doctorBranchId,
+      });
+    expect(staffRes.status).toBe(201);
+    createdUserIds.push(staffRes.body.staffMember.id as string);
+  });
 });

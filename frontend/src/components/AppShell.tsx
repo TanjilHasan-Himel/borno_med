@@ -9,6 +9,7 @@ import {
   Menu,
   Stethoscope,
   Tv,
+  UserCheck,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -41,6 +42,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Diagnostic Lab',
     icon: FlaskConical,
     roles: ['LAB_TECH', 'PATHOLOGIST', 'ADMIN'],
+  },
+  {
+    href: '/profile',
+    label: 'My Profile & Audit',
+    icon: UserCheck,
+    roles: ['PATIENT', 'RECEPTIONIST', 'DOCTOR', 'LAB_TECH', 'PATHOLOGIST', 'ADMIN'],
   },
   { href: '/api/docs', label: 'API Docs', icon: ClipboardList },
 ];

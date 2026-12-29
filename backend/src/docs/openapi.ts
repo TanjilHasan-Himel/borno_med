@@ -390,7 +390,14 @@ export const openApiSpec = {
       get: { summary: 'Branch-wise daily ops & finance KPIs', responses: { '200': { description: 'Summary' } } },
     },
     '/api/audit-logs': {
-      get: { summary: 'Immutable audit trail', responses: { '200': { description: 'Logs' } } },
+      get: { summary: 'Immutable audit trail (Receptionist branch-scoped, Admin global)', responses: { '200': { description: 'Logs' } } },
+    },
+    '/api/audit-logs/me': {
+      get: { summary: 'Actor-isolated audit trail for the signed-in user', responses: { '200': { description: 'Own logs' } } },
+    },
+    '/api/staff': {
+      get: { summary: 'List all staff & doctor identities with audit counts (Admin only)', responses: { '200': { description: 'Staff directory' } } },
+      post: { summary: 'Onboard staff account (Admin only)', responses: { '201': { description: 'Staff created' } } },
     },
     '/api/notifications': {
       get: { summary: 'Patient alerts or staff delivery outbox', responses: { '200': { description: 'Notifications' } } },
