@@ -29,6 +29,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.tsbuildinfo
+frontend/next-env.d.ts
 
 # Local postman workspace state
 .postman/
