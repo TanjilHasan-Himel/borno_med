@@ -1,6 +1,6 @@
-# CareBridge Diagnostics — Entity Relationship Diagram (ERD)
+# বিডি ডায়াগনস্টিক সেন্টার (BD Diagnostic Center) — Entity Relationship Diagram (ERD)
 
-Matches `supabase/migrations/20261229000100_init_carebridge.sql` exactly.
+Matches migrations `supabase/migrations/20261229000100_init_carebridge.sql` through `20261229000300_rx_routing_profile.sql` cleanly.
 
 ```mermaid
 erDiagram
@@ -42,4 +42,4 @@ erDiagram
 3. **Append-only immutability:** Trigger `prevent_immutable_mutation()` blocks `UPDATE` and `DELETE` on `audit_logs` and `payment_transactions`.
 4. **Integer currency:** All BDT fields (`consultation_fee_bdt`, `subtotal_bdt`, `discount_bdt`, `amount_bdt`) are `INTEGER` with `CHECK` constraints (`discount_bdt <= subtotal_bdt`, `amount_bdt > 0`).
 5. **Optimistic locking:** `version` integer columns on `appointment_slots`, `appointments`, `invoices`, and `lab_orders`.
-6. **Defense in depth:** Row Level Security (`RLS`) is enabled on every `public` table with zero anonymous policies so Supabase PostgREST cannot bypass the Express API.
+7. **Clinical Rx, Booth Routing & Doctor Profiles (`20261229000300`):** `appointments.rx_advice` stores doctor clinical notes for A4 Visit/Rx printing; `lab_tests.room_label` maps tests to collection/imaging booths (e.g. `Sample Booth 1 (Blood)`, `X-Ray Room 105`, `ECG Room 108`); `doctors.qualifications` and `doctors.bio` power public shareable `/doctors/[id]` profiles.

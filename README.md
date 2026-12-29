@@ -1,4 +1,4 @@
-# হাসপাতাল টেক (Haspatal Tech)
+# বিডি ডায়াগনস্টিক সেন্টার (BD Diagnostic Center)
 
 Multi-branch healthcare & diagnostic center platform built for the **Borno Code Full Stack Developer Technical Assessment**.
 
@@ -7,12 +7,12 @@ Multi-branch healthcare & diagnostic center platform built for the **Borno Code 
 1. **Multi-branch unified patient identity** — Global `MRN` (`CB-YYYY-NNNN`) + normalized phone prevents duplicate re-registration across Panthapath, Dhanmondi, and Uttara.
 2. **Double-booking-proof appointments + atomic invoicing** — Row-level lock (`SELECT ... FOR UPDATE`) plus partial unique index (`ux_appointments_active_slot`) inside one PostgreSQL transaction.
 3. **Real-time live queue (SSE) + emergency schedule changes** — Zero-PII waiting-room TV board (`/queue`), dynamic rolling ETA, atomic bulk delay/cancel with queued patient notifications.
-4. **Diagnostic lab workflow + optimistic locking + separation of duties** — `ORDERED → SAMPLE_COLLECTED → PROCESSING → PENDING_REVIEW → APPROVED`, `version` conflict protection (`409`), pathologist-only approval, draft values hidden from patients.
-5. **Append-only billing ledger & immutable audit trail** — Integer BDT, server-derived balances, capped discounts with reason, validated refunds, DB triggers blocking `UPDATE`/`DELETE` on `payment_transactions` and `audit_logs`.
+4. **Diagnostic lab workflow + optimistic locking + separation of duties** — `ORDERED → SAMPLE_COLLECTED → PROCESSING → PENDING_REVIEW → APPROVED`, multi-test consultation orders routed to booths (`Sample Booth 1`, `X-Ray Room 105`, `ECG Room 108`), `version` conflict protection (`409`), pathologist-only single/batch approval, draft values hidden from patients.
+5. **Append-only billing ledger, Rx slips & doctor onboarding** — Integer BDT, server-derived balances, capped discounts with reason, validated refunds, DB triggers blocking `UPDATE`/`DELETE` on `payment_transactions` and `audit_logs`, printable QR A4 Visit/Rx slips, and Admin doctor onboarding with public `/doctors/[id]` pages.
 
 ## Tech Stack
 
-- **Frontend:** Next.js 15 (App Router, TypeScript), Tailwind CSS, `lucide-react`
+- **Frontend:** Next.js 15 (App Router, TypeScript), Tailwind CSS, `lucide-react`, `qrcode.react`
 - **Backend:** Express.js 4 (TypeScript), Zod, `pg` (node-postgres), `bcryptjs`, `jsonwebtoken`, Swagger UI (`/api/docs`)
 - **Database:** PostgreSQL (Supabase hosted, IPv4 Session Pooler) with RLS locked down
 - **Tests:** Vitest + Supertest hitting real PostgreSQL

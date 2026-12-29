@@ -1,4 +1,4 @@
-# হাসপাতাল টেক (Haspatal Tech) — Technical Assessment Write-Up
+# বিডি ডায়াগনস্টিক সেন্টার (BD Diagnostic Center) — Technical Assessment Write-Up
 
 *(Ready to copy and paste directly into Google Docs with public viewer access.)*
 
@@ -21,16 +21,16 @@ Rather than building a bloated hospital ERP in 24 hours, I prioritized **five hi
 1. **Unified Global Patient Identity** (single `MRN` + normalized phone across Panthapath, Dhanmondi, and Uttara).
 2. **Race-Condition-Free Appointment Booking + Atomic Invoicing** (slot reservation, serial assignment, and invoice creation succeed or roll back together).
 3. **Real-Time Live Queue (SSE) + Atomic Emergency Schedule Changes** (zero-PII waiting-room TV board, dynamic rolling ETA, bulk delay/cancel with queued patient notifications).
-4. **Diagnostic Sample-to-Report Pipeline with Optimistic Locking & Separation of Duties** (`ORDERED → SAMPLE_COLLECTED → PROCESSING → PENDING_REVIEW → APPROVED`, `version` conflict detection, pathologist-only approval, hidden draft results for patients).
-5. **Append-Only Billing Ledger, Audit Trail & Branch Ops Snapshot** (integer BDT, derived balances, capped discounts with reason, validated refunds, immutable DB-triggered audit log).
+4. **Diagnostic Sample-to-Report Pipeline with Optimistic Locking & Separation of Duties** (`ORDERED → SAMPLE_COLLECTED → PROCESSING → PENDING_REVIEW → APPROVED`), multi-test consultation ordering routed to booths (`Sample Booth 1`, `X-Ray Room 105`, `ECG Room 108`), pathologist-only single & batch sign-off, `version` conflict protection, and hidden draft results for patients.
+5. **Append-Only Billing Ledger, Audit Trail & Branch Ops Snapshot** (integer BDT, derived balances, capped discounts with reason, validated refunds, immutable DB-triggered audit log, plus Admin doctor onboarding + shareable `/doctors/[id]` QR profiles and A4 Visit/Rx slips).
 
-**Intentionally deferred:** Insurance claims, full pharmacy/inventory ERP, real SMS/email/payment gateway billing (simulated via an outbox queue), and automated multi-region failover.
+**Intentionally deferred:** Full MedEx medicine inventory database, separate per-patient physical databases (using single unified MRN database + scoped patient portal views instead), full sub-room multi-step physical queue hops beyond booth routing slips, insurance claims, and paid live SMS gateways (simulated via Email/SMS preview cards).
 
 ---
 
 ## 3. Proposed Solution & Reasoning
 
-- **Frontend:** Next.js (App Router, TypeScript) + Tailwind CSS (`lucide-react`). Clean daylight clinical design with role-specific workspaces (`/patient`, `/reception`, `/doctor`, `/lab`), a public TV-ready live queue screen (`/queue`), and Next.js `/api/*` rewrites so `HttpOnly` auth cookies stay first-party.
+- **Frontend:** Next.js (App Router, TypeScript) + Tailwind CSS (`lucide-react`, `qrcode.react`). Clean daylight clinical design with role-specific workspaces (`/patient`, `/reception`, `/doctor`, `/lab`), shareable public doctor profiles (`/doctors/[id]`), printable QR A4 Visit/Rx + lab routing slips, a public TV-ready live queue screen (`/queue`), and Next.js `/api/*` rewrites so `HttpOnly` auth cookies stay first-party.
 - **Backend:** Express.js 4 + TypeScript + Zod validation + parameterized `pg` (node-postgres). Using raw parameterized SQL instead of a heavy ORM eliminates pooler/codegen friction and makes explicit row locks (`SELECT ... FOR UPDATE`), partial unique indexes, and transactions transparent.
 - **Database:** PostgreSQL hosted on Supabase (`medtest`, connected over the IPv4 Session Pooler). Migrations live in `supabase/migrations/`.
 - **Real-Time:** Server-Sent Events (SSE) with 25-second heartbeats and automatic polling fallback when disconnected. SSE was chosen over WebSockets because queue updates and report alerts are server-to-client, auto-reconnect natively in browsers, and pass cleanly through standard HTTP proxies.
