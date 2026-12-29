@@ -1,0 +1,291 @@
+import bcrypt from 'bcryptjs';
+import { closePool, withTx } from './pool';
+
+const DEMO_PASSWORD = process.env.SEED_PASSWORD || 'Demo@1234';
+
+function addDays(base: Date, days: number): string {
+  const copy = new Date(base);
+  copy.setDate(copy.getDate() + days);
+  return copy.toISOString().slice(0, 10);
+}
+
+async function seed(): Promise<void> {
+  const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  const today = new Date();
+  const todayStr = addDays(today, 0);
+  const tomorrowStr = addDays(today, 1);
+
+  await withTx(async (client) => {
+    // 1. Branches
+    const branchDefs = [
+      {
+        code: 'PAN',
+        name: 'Panthapath Center',
+        address: '14th Floor, Panthapath Signal, Dhaka 1205',
+        phone: '02-55011220',
+      },
+      {
+        code: 'DHA',
+        name: 'Dhanmondi Clinic',
+        address: 'Road 27, Dhanmondi, Dhaka 1209',
+        phone: '02-55011221',
+      },
+      {
+        code: 'UTT',
+        name: 'Uttara Diagnostics',
+        address: 'Sector 7, Jashimuddin Ave, Uttara, Dhaka 1230',
+        phone: '02-55011222',
+      },
+    ];
+
+    const branchIds: Record<string, string> = {};
+    for (const b of branchDefs) {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO branches (code, name, address, phone)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name
+         RETURNING id`,
+        [b.code, b.name, b.address, b.phone]
+      );
+      branchIds[b.code] = rows[0].id;
+    }
+
+    // 2. Demo Users (100% fictional identities)
+    const userDefs = [
+      { email: 'admin@carebridge.demo', name: 'Nusrat Jahan', role: 'ADMIN', branch: null },
+      { email: 'reception@carebridge.demo', name: 'Rakibul Islam', role: 'RECEPTIONIST', branch: branchIds.PAN },
+      { email: 'doctor@carebridge.demo', name: 'Dr. Farhana Rahman', role: 'DOCTOR', branch: branchIds.PAN },
+      { email: 'doctor2@carebridge.demo', name: 'Dr. Mahmudul Hasan', role: 'DOCTOR', branch: branchIds.DHA },
+      { email: 'doctor3@carebridge.demo', name: 'Dr. Tasnim Chowdhury', role: 'DOCTOR', branch: branchIds.UTT },
+      { email: 'doctor4@carebridge.demo', name: 'Dr. Kamrul Alam', role: 'DOCTOR', branch: branchIds.PAN },
+      { email: 'lab@carebridge.demo', name: 'Sajid Hossain', role: 'LAB_TECH', branch: branchIds.PAN },
+      { email: 'pathologist@carebridge.demo', name: 'Dr. Shireen Akter', role: 'PATHOLOGIST', branch: branchIds.PAN },
+      { email: 'patient@carebridge.demo', name: 'Tariqul Karim', role: 'PATIENT', branch: branchIds.PAN },
+      { email: 'patient2@carebridge.demo', name: 'Maliha Sultana', role: 'PATIENT', branch: branchIds.DHA },
+    ];
+
+    const userIds: Record<string, string> = {};
+    for (const u of userDefs) {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO users (email, password_hash, full_name, role, branch_id)
+         VALUES ($1, $2, $3, $4::user_role, $5)
+         ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, password_hash = EXCLUDED.password_hash
+         RETURNING id`,
+        [u.email, hash, u.name, u.role, u.branch]
+      );
+      userIds[u.email] = rows[0].id;
+    }
+
+    // 3. Doctors
+    const doctorDefs = [
+      { email: 'doctor@carebridge.demo', branch: branchIds.PAN, specialty: 'Internal Medicine', room: 'Room 204', fee: 1200, avg: 12 },
+      { email: 'doctor4@carebridge.demo', branch: branchIds.PAN, specialty: 'Cardiology', room: 'Room 302', fee: 1500, avg: 15 },
+      { email: 'doctor2@carebridge.demo', branch: branchIds.DHA, specialty: 'Pediatrics', room: 'Room 108', fee: 1000, avg: 10 },
+      { email: 'doctor3@carebridge.demo', branch: branchIds.UTT, specialty: 'Neurology', room: 'Room 401', fee: 1600, avg: 18 },
+    ];
+
+    const doctorIds: Record<string, string> = {};
+    for (const d of doctorDefs) {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO doctors (user_id, branch_id, specialty, room_no, consultation_fee_bdt, avg_consult_min)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (user_id) DO UPDATE SET room_no = EXCLUDED.room_no
+         RETURNING id`,
+        [userIds[d.email], d.branch, d.specialty, d.room, d.fee, d.avg]
+      );
+      doctorIds[d.email] = rows[0].id;
+    }
+
+    // 4. Global Patients
+    const patientDefs = [
+      { email: 'patient@carebridge.demo', name: 'Tariqul Karim', phone: '01711000101', gender: 'MALE', blood: 'B+', branch: branchIds.PAN },
+      { email: 'patient2@carebridge.demo', name: 'Maliha Sultana', phone: '01711000102', gender: 'FEMALE', blood: 'O+', branch: branchIds.DHA },
+      { email: null, name: 'Rafiqul Ahmed', phone: '01711000103', gender: 'MALE', blood: 'A+', branch: branchIds.PAN },
+      { email: null, name: 'Sumaiya Yasmin', phone: '01711000104', gender: 'FEMALE', blood: 'AB+', branch: branchIds.UTT },
+      { email: null, name: 'Imran Chowdhury', phone: '01711000105', gender: 'MALE', blood: 'O-', branch: branchIds.PAN },
+    ];
+
+    const patientIds: string[] = [];
+    for (const p of patientDefs) {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO patients (user_id, full_name, phone, gender, blood_group, home_branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (phone) DO UPDATE SET full_name = EXCLUDED.full_name
+         RETURNING id`,
+        [p.email ? userIds[p.email] : null, p.name, p.phone, p.gender, p.blood, p.branch]
+      );
+      patientIds.push(rows[0].id);
+    }
+
+    // 5. Lab Test Catalog
+    const testDefs = [
+      { code: 'CBC', name: 'Complete Blood Count', dept: 'Hematology', price: 650, unit: '10^9/L', ref: 'WBC 4.0–11.0' },
+      { code: 'HBA1C', name: 'HbA1c (Glycated Hemoglobin)', dept: 'Biochemistry', price: 1100, unit: '%', ref: '4.0–5.6%' },
+      { code: 'LIPID', name: 'Lipid Profile (Fasting)', dept: 'Biochemistry', price: 1350, unit: 'mg/dL', ref: 'Total < 200' },
+      { code: 'TSH', name: 'Thyroid Stimulating Hormone', dept: 'Endocrinology', price: 950, unit: 'mIU/L', ref: '0.4–4.0' },
+      { code: 'ECG', name: '12-Lead Resting ECG', dept: 'Cardiology', price: 500, unit: 'bpm', ref: 'Sinus 60–100' },
+      { code: 'DENGUE', name: 'Dengue NS1 Antigen', dept: 'Microbiology', price: 850, unit: 'index', ref: 'Negative (< 0.9)' },
+    ];
+
+    const testIds: Record<string, string> = {};
+    for (const t of testDefs) {
+      const { rows } = await client.query<{ id: string }>(
+        `INSERT INTO lab_tests (code, name, department, price_bdt, unit, reference_range)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (code) DO UPDATE SET price_bdt = EXCLUDED.price_bdt
+         RETURNING id`,
+        [t.code, t.name, t.dept, t.price, t.unit, t.ref]
+      );
+      testIds[t.code] = rows[0].id;
+    }
+
+    // 6. Slots for today and tomorrow (8 slots per doctor per day)
+    const times = [
+      ['09:00', '09:20'],
+      ['09:20', '09:40'],
+      ['09:40', '10:00'],
+      ['10:00', '10:20'],
+      ['10:20', '10:40'],
+      ['10:40', '11:00'],
+      ['11:00', '11:20'],
+      ['11:20', '11:40'],
+    ];
+
+    for (const d of doctorDefs) {
+      const docId = doctorIds[d.email];
+      for (const dateStr of [todayStr, tomorrowStr]) {
+        for (let i = 0; i < times.length; i++) {
+          await client.query(
+            `INSERT INTO appointment_slots (doctor_id, branch_id, slot_date, start_time, end_time, serial_no)
+             VALUES ($1, $2, $3::date, $4::time, $5::time, $6)
+             ON CONFLICT (doctor_id, slot_date, start_time) DO NOTHING`,
+            [docId, d.branch, dateStr, times[i][0], times[i][1], i + 1]
+          );
+        }
+      }
+    }
+
+    // 7. Seed sample live queue & lab data only if appointments table is empty (idempotent)
+    const apptCount = await client.query<{ cnt: string }>('SELECT COUNT(*)::text AS cnt FROM appointments');
+    if (Number(apptCount.rows[0].cnt) === 0) {
+      const farhanaId = doctorIds['doctor@carebridge.demo'];
+      const slotRows = await client.query<{ id: string; serial_no: number }>(
+        `SELECT id, serial_no FROM appointment_slots
+          WHERE doctor_id = $1 AND slot_date = $2::date
+          ORDER BY serial_no ASC
+          LIMIT 4`,
+        [farhanaId, todayStr]
+      );
+
+      const seedStates: Array<{ pIdx: number; status: string; paid: number; reason: string }> = [
+        { pIdx: 2, status: 'COMPLETED', paid: 1200, reason: 'Persistent fever follow-up' },
+        { pIdx: 3, status: 'IN_CONSULT', paid: 600, reason: 'Hypertension review' },
+        { pIdx: 0, status: 'WAITING', paid: 0, reason: 'Seasonal cough and fatigue' },
+        { pIdx: 1, status: 'BOOKED', paid: 1200, reason: 'Annual general checkup' },
+      ];
+
+      for (let i = 0; i < Math.min(slotRows.rows.length, seedStates.length); i++) {
+        const s = slotRows.rows[i];
+        const cfg = seedStates[i];
+        await client.query(`UPDATE appointment_slots SET status = 'BOOKED' WHERE id = $1`, [s.id]);
+        const appt = await client.query<{ id: string }>(
+          `INSERT INTO appointments
+             (slot_id, patient_id, doctor_id, branch_id, serial_no, status, reason, started_at, completed_at)
+           VALUES ($1, $2, $3, $4, $5, $6::appointment_status, $7,
+                   CASE WHEN $6 IN ('IN_CONSULT', 'COMPLETED') THEN NOW() - INTERVAL '12 minutes' ELSE NULL END,
+                   CASE WHEN $6 = 'COMPLETED' THEN NOW() - INTERVAL '2 minutes' ELSE NULL END)
+           RETURNING id`,
+          [s.id, patientIds[cfg.pIdx], farhanaId, branchIds.PAN, s.serial_no, cfg.status, cfg.reason]
+        );
+        const inv = await client.query<{ id: string }>(
+          `INSERT INTO invoices (patient_id, branch_id, appointment_id, description, subtotal_bdt, status)
+           VALUES ($1, $2, $3, $4, 1200, $5::invoice_status)
+           RETURNING id`,
+          [
+            patientIds[cfg.pIdx],
+            branchIds.PAN,
+            appt.rows[0].id,
+            `Consultation: Dr. Farhana Rahman (${todayStr})`,
+            cfg.paid === 1200 ? 'PAID' : cfg.paid > 0 ? 'PARTIAL' : 'UNPAID',
+          ]
+        );
+        if (cfg.paid > 0) {
+          await client.query(
+            `INSERT INTO payment_transactions (invoice_id, type, amount_bdt, method, recorded_by, note)
+             VALUES ($1, 'PAYMENT', $2, 'BKASH', $3, 'Initial seed payment')`,
+            [inv.rows[0].id, cfg.paid, userIds['reception@carebridge.demo']]
+          );
+        }
+      }
+
+      // Seed 3 lab orders across workflow states
+      const labTechId = userIds['lab@carebridge.demo'];
+      const pathoId = userIds['pathologist@carebridge.demo'];
+
+      const order1 = await client.query<{ id: string }>(
+        `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, result_value, result_summary, last_edited_by, reviewed_by, approved_at, version)
+         VALUES ($1, $2, $3, $3, $4, 'APPROVED', 'SMP-101A', '5.3%', 'Within normal glycemic control range.', $5, $6, NOW() - INTERVAL '2 hours', 4)
+         RETURNING id`,
+        [patientIds[0], branchIds.PAN, userIds['doctor@carebridge.demo'], testIds.HBA1C, labTechId, pathoId]
+      );
+      const invOrder1 = await client.query<{ id: string }>(
+        `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
+         VALUES ($1, $2, $3, 'Lab Test: HbA1c (Glycated Hemoglobin)', 1100, 'PAID')
+         RETURNING id`,
+        [patientIds[0], branchIds.PAN, order1.rows[0].id]
+      );
+      await client.query(
+        `INSERT INTO payment_transactions (invoice_id, type, amount_bdt, method, recorded_by, note)
+         VALUES ($1, 'PAYMENT', 1100, 'CASH', $2, 'Initial seed payment')`,
+        [invOrder1.rows[0].id, userIds['reception@carebridge.demo']]
+      );
+
+      const order2 = await client.query<{ id: string }>(
+        `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, result_value, result_summary, last_edited_by, version)
+         VALUES ($1, $2, $3, $3, $4, 'PENDING_REVIEW', 'SMP-204B', 'WBC 12.4 × 10^9/L', 'Mildly elevated WBC; pathologist review requested.', $5, 3)
+         RETURNING id`,
+        [patientIds[2], branchIds.PAN, userIds['doctor@carebridge.demo'], testIds.CBC, labTechId]
+      );
+      await client.query(
+        `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
+         VALUES ($1, $2, $3, 'Lab Test: Complete Blood Count', 650, 'UNPAID')`,
+        [patientIds[2], branchIds.PAN, order2.rows[0].id]
+      );
+
+      const order3 = await client.query<{ id: string }>(
+        `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, last_edited_by, version)
+         VALUES ($1, $2, $3, $3, $4, 'PROCESSING', 'SMP-309C', $5, 2)
+         RETURNING id`,
+        [patientIds[1], branchIds.PAN, userIds['doctor@carebridge.demo'], testIds.LIPID, labTechId]
+      );
+      await client.query(
+        `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
+         VALUES ($1, $2, $3, 'Lab Test: Lipid Profile (Fasting)', 1350, 'UNPAID')`,
+        [patientIds[1], branchIds.PAN, order3.rows[0].id]
+      );
+
+      await client.query(
+        `INSERT INTO notification_outbox (patient_id, channel, event_type, title, body, status, attempts, sent_at)
+         VALUES ($1, 'IN_APP', 'REPORT_READY', 'Lab report ready: HbA1c', 'Your approved HbA1c report is ready to view in your portal.', 'SENT', 1, NOW() - INTERVAL '2 hours')`,
+        [patientIds[0]]
+      );
+
+      await client.query(
+        `INSERT INTO audit_logs (actor_id, actor_role, branch_id, entity_type, entity_id, action, reason, after_json)
+         VALUES ($1, 'PATHOLOGIST', $2, 'lab_order', $3, 'LAB_REPORT_APPROVED', 'Seed verified sample', '{"status":"APPROVED"}'::jsonb)`,
+        [pathoId, branchIds.PAN, order1.rows[0].id]
+      );
+    }
+  });
+
+  console.log('Seed completed cleanly.');
+}
+
+seed()
+  .catch((err) => {
+    console.error('Seed failed:', err instanceof Error ? err.message : err);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closePool();
+  });
