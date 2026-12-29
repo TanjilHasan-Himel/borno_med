@@ -291,6 +291,12 @@ labRouter.patch(
       return resUpdate.rows[0];
     });
 
+    emitPatientEvent(updated.patient_id, 'lab_update', {
+      labOrderId: updated.id,
+      orderNo: updated.order_no,
+      status: updated.status,
+    });
+
     res.json({ labOrder: updated });
   })
 );

@@ -21,6 +21,35 @@ const FILTERS = [
   'APPROVED',
 ] as const;
 
+const RESULT_PRESETS: Record<string, Array<{ label: string; value: string; summary: string }>> = {
+  CBC: [
+    { label: 'Normal (7.4)', value: '7.4', summary: 'WBC, RBC, and platelet counts within normal adult reference interval.' },
+    { label: 'Mild Leukocytosis (12.8)', value: '12.8', summary: 'Mildly elevated white blood cell count; correlate clinically.' },
+  ],
+  HBA1C: [
+    { label: 'Normal (5.4%)', value: '5.4%', summary: 'Good glycemic control within normal reference interval (4.0-5.6%).' },
+    { label: 'Elevated (7.3%)', value: '7.3%', summary: 'Above target glycemic range; physician follow-up advised.' },
+  ],
+  LIPID: [
+    { label: 'Desirable (178)', value: '178', summary: 'Total cholesterol within desirable range (<200 mg/dL).' },
+    { label: 'Borderline High (218)', value: '218', summary: 'Borderline elevated total cholesterol; dietary modification advised.' },
+  ],
+  TSH: [
+    { label: 'Euthyroid (2.1)', value: '2.1', summary: 'Thyroid-stimulating hormone within normal reference interval.' },
+    { label: 'Elevated (6.9)', value: '6.9', summary: 'Mildly elevated TSH; repeat with Free T4 recommended.' },
+  ],
+  ECG: [
+    { label: 'Normal Sinus', value: 'Normal sinus rhythm', summary: 'Normal rate and rhythm, no acute ST-T changes.' },
+  ],
+  XRAY: [
+    { label: 'Clear Lung Fields', value: 'Normal lungs & heart', summary: 'Clear bilateral lung fields, normal cardiothoracic ratio, no pleural effusion.' },
+  ],
+  DENGUE: [
+    { label: 'Negative', value: 'Negative', summary: 'Dengue NS1 antigen non-reactive.' },
+    { label: 'NS1 Positive', value: 'Positive', summary: 'Dengue NS1 antigen reactive; clinical monitoring advised.' },
+  ],
+};
+
 export default function LabConsolePage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -95,7 +124,13 @@ export default function LabConsolePage() {
     setCheckedBatch({});
     if (selected) {
       const fresh = res.labOrders.find((o) => o.id === selected.id);
-      if (fresh) hydrateOrder(fresh);
+      if (fresh) {
+        hydrateOrder(fresh);
+      } else {
+        const first = res.labOrders[0] ?? null;
+        if (first) hydrateOrder(first);
+        else setSelected(null);
+      }
     }
   };
 
@@ -358,9 +393,31 @@ export default function LabConsolePage() {
                       disabled={selected.status === 'APPROVED'}
                       value={resultValue}
                       onChange={(e) => setResultValue(e.target.value)}
-                      placeholder="e.g. 5.4%"
+                      placeholder={
+                        selected.reference_range
+                          ? `Ref: ${selected.reference_range}`
+                          : 'Enter diagnostic finding'
+                      }
                       className="w-full rounded-md border border-line px-3 py-2 text-sm font-mono disabled:bg-subtle"
                     />
+                    {selected.status !== 'APPROVED' &&
+                      (RESULT_PRESETS[selected.test_code] ?? []).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {(RESULT_PRESETS[selected.test_code] ?? []).map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => {
+                                setResultValue(preset.value);
+                                setResultSummary(preset.summary);
+                              }}
+                              className="rounded-full border border-line bg-subtle px-2.5 py-0.5 text-[11px] font-medium text-ink hover:border-brand hover:text-brand"
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                   </div>
                 </div>
 

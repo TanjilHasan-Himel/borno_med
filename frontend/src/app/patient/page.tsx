@@ -1,10 +1,12 @@
 'use client';
 
-import { AlertTriangle, Bell, CalendarPlus, CheckCircle2, Printer, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarPlus, CheckCircle2, Printer, RefreshCw, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { QRCodeSVG } from 'qrcode.react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { BarcodeSvg } from '@/components/BarcodeSvg';
 import { ConflictBanner } from '@/components/ConflictBanner';
 import { EmptyState, SkeletonRows } from '@/components/EmptyState';
 import { LabReportModal } from '@/components/LabReportModal';
@@ -13,7 +15,7 @@ import { VisitSlipModal } from '@/components/VisitSlipModal';
 import { ApiError, apiFetch, getSseBaseUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { addDaysIso, formatBdt, formatDateTime, formatTime, todayIso } from '@/lib/format';
-import type { Appointment, Branch, Doctor, Invoice, LabOrder, NotificationRow, Slot } from '@/lib/types';
+import type { Appointment, Branch, Doctor, Invoice, LabOrder, NotificationRow, Patient, Slot } from '@/lib/types';
 
 type TabKey = 'queue' | 'reports' | 'invoices' | 'alerts';
 
@@ -29,6 +31,7 @@ export default function PatientPortalPage() {
   const [reports, setReports] = useState<LabOrder[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [profile, setProfile] = useState<Patient | null>(null);
 
   const [branchId, setBranchId] = useState('');
   const [doctorId, setDoctorId] = useState('');
@@ -53,25 +56,29 @@ export default function PatientPortalPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [bRes, aRes, rRes, iRes, nRes] = await Promise.all([
+      const [bRes, aRes, rRes, iRes, nRes, pRes] = await Promise.all([
         apiFetch<{ branches: Branch[] }>('/api/branches'),
         apiFetch<{ appointments: Appointment[] }>('/api/appointments'),
         apiFetch<{ labOrders: LabOrder[] }>('/api/lab-orders'),
         apiFetch<{ invoices: Invoice[] }>('/api/invoices'),
         apiFetch<{ notifications: NotificationRow[] }>('/api/notifications'),
+        user?.patientId
+          ? apiFetch<{ patient: Patient }>(`/api/patients/${user.patientId}/summary`).catch(() => null)
+          : Promise.resolve(null),
       ]);
       setBranches(bRes.branches);
       setAppointments(aRes.appointments);
       setReports(rRes.labOrders);
       setInvoices(iRes.invoices);
       setNotifications(nRes.notifications);
+      if (pRes?.patient) setProfile(pRes.patient);
       setBranchId((prev) => prev || bRes.branches[0]?.id || '');
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Failed to load portal data');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.patientId]);
 
   useEffect(() => {
     if (user?.role === 'PATIENT') {
@@ -123,6 +130,7 @@ export default function PatientPortalPage() {
     };
     es.addEventListener('appointment', () => onLive('Your appointment queue just updated.'));
     es.addEventListener('schedule_change', () => onLive('Schedule update received from your doctor.'));
+    es.addEventListener('lab_update', () => onLive('Your diagnostic sample status just updated live.'));
     es.addEventListener('report_ready', () => onLive('A verified lab report is now ready to view.'));
     return () => es.close();
   }, [user, loadAll, loadSlots]);
@@ -213,6 +221,50 @@ export default function PatientPortalPage() {
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {successMsg}
         </div>
+      )}
+
+      {/* Global Patient Health Profile Card (QR + Barcode + Vitals across all branches) */}
+      {profile && (
+        <section className="rounded-lg border border-line bg-surface p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="space-y-2 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-brand-soft px-3 py-0.5 font-mono text-xs font-semibold text-brand">
+                Global MRN · {profile.mrn}
+              </span>
+              <span className="text-xs text-muted">
+                Valid across Panthapath, Dhanmondi &amp; Uttara
+              </span>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+              <h2 className="text-lg font-bold text-ink">{profile.full_name}</h2>
+              <span className="font-mono text-xs text-muted">{profile.phone}</span>
+              <span className="text-xs text-ink">
+                {profile.age_years ?? '—'} yrs · {profile.gender ?? '—'} · Blood{' '}
+                <strong>{profile.blood_group ?? '—'}</strong>
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-muted pt-1">
+              <span>Last BP: <strong className="text-ink tabular">{profile.last_bp || '—'}</strong></span>
+              <span>Pulse: <strong className="text-ink tabular">{profile.last_pulse_bpm ? `${profile.last_pulse_bpm} bpm` : '—'}</strong></span>
+              <span>Weight: <strong className="text-ink tabular">{profile.last_weight_kg ? `${profile.last_weight_kg} kg` : '—'}</strong></span>
+              {profile.allergies && (
+                <span className="text-rose-800 font-medium">Allergies: {profile.allergies}</span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 border-t lg:border-t-0 lg:border-l border-line pt-4 lg:pt-0 lg:pl-5 shrink-0">
+            <BarcodeSvg value={profile.mrn} height={32} />
+            <div className="bg-white p-1.5 border border-line rounded text-center">
+              <QRCodeSVG
+                value={`${typeof window !== 'undefined' ? window.location.origin : ''}/patient?mrn=${encodeURIComponent(profile.mrn)}`}
+                size={56}
+                level="M"
+              />
+              <p className="text-[9px] font-mono text-muted mt-0.5">PATIENT ID</p>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Active Serial Highlight */}
@@ -538,14 +590,40 @@ export default function PatientPortalPage() {
                         className="mt-2 inline-flex items-center gap-1.5 bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
                       >
                         <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                        View / Print A4 Report
+                        View / Print / PDF Report
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-muted pt-1">
-                    Draft values stay hidden until reviewed and approved by a pathologist.
-                  </p>
+                  <div className="pt-2 border-t border-line space-y-2.5">
+                    <div className="grid grid-cols-5 gap-1.5 text-[10px]">
+                      {(['ORDERED', 'SAMPLE_COLLECTED', 'PROCESSING', 'PENDING_REVIEW', 'APPROVED'] as const).map(
+                        (step, idx) => {
+                          const stepsOrder = ['ORDERED', 'SAMPLE_COLLECTED', 'PROCESSING', 'PENDING_REVIEW', 'APPROVED'];
+                          const currentIdx = stepsOrder.indexOf(r.status);
+                          const reached = currentIdx >= idx;
+                          return (
+                            <div key={step} className="space-y-1">
+                              <div
+                                className={`h-1.5 rounded-full transition-colors ${
+                                  reached ? 'bg-brand' : 'bg-subtle'
+                                }`}
+                              />
+                              <p className={reached ? 'font-semibold text-brand' : 'text-muted'}>
+                                {step.replace(/_/g, ' ')}
+                              </p>
+                            </div>
+                          );
+                        }
+                      )}
+                    </div>
+                    <p className="text-xs text-muted inline-flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-brand shrink-0" aria-hidden="true" />
+                      {r.room_label ? `${r.room_label} · ` : ''}
+                      {r.sample_code ? `Sample ${r.sample_code} · ` : ''}
+                      Live progress updates automatically; draft values remain hidden until pathologist approval.
+                    </p>
+                  </div>
                 )}
               </div>
             ))}
