@@ -251,11 +251,6 @@ export default function HomePage() {
           <div className="relative max-w-7xl mx-auto px-5 sm:px-8 pt-10 pb-16 sm:pt-14 sm:pb-24">
             <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-6 space-y-6 animate-fade-up">
-                <div className="inline-flex items-center gap-2 rounded-full border border-[#0C4E46]/20 bg-surface/90 px-4 py-1.5 text-xs font-medium text-brand shadow-sm">
-                  <span className="h-2 w-2 rounded-full bg-emerald-600 animate-live-dot" aria-hidden="true" />
-                  <span>{t.eyebrow}</span>
-                </div>
-
                 <h1
                   className={`text-4xl sm:text-6xl font-semibold text-ink ${
                     isBn
@@ -308,19 +303,6 @@ export default function HomePage() {
                     aria-hidden="true"
                     className="absolute inset-0 bg-gradient-to-t from-[#08221e]/55 via-transparent to-transparent"
                   />
-
-                  {/* Top floating live indicator pill */}
-                  <div className="absolute top-4 left-4 inline-flex items-center gap-2 rounded-full bg-white/95 backdrop-blur px-3.5 py-1.5 text-xs font-semibold text-ink shadow-md">
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        connected ? 'bg-emerald-600 animate-live-dot' : 'bg-amber-500'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {t.heroBadgeTop} · {doctors.length || 4} {isBn ? 'চেম্বার' : 'chambers'}
-                    </span>
-                  </div>
 
                   {/* Bottom floating diagnostic glass card */}
                   <div className="absolute bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-sm rounded-2xl bg-white/95 backdrop-blur-md p-3.5 shadow-lg ring-1 ring-black/5 animate-float-slow">
