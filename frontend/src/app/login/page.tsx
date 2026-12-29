@@ -4,18 +4,19 @@ import { ArrowLeft, Shield } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { roleHomePath } from '@/lib/format';
 import type { User } from '@/lib/types';
 
 const DEMO_ACCOUNTS = [
-  { label: 'Patient', email: 'patient@carebridge.demo', hint: 'Book, live serial, reports' },
-  { label: 'Reception', email: 'reception@carebridge.demo', hint: 'Lookup, billing, audit' },
-  { label: 'Doctor', email: 'doctor@carebridge.demo', hint: 'Queue & emergency delay' },
-  { label: 'Lab Tech', email: 'lab@carebridge.demo', hint: 'Sample & results entry' },
-  { label: 'Pathologist', email: 'pathologist@carebridge.demo', hint: 'Approve & notify' },
-  { label: 'Admin', email: 'admin@carebridge.demo', hint: 'All branches & KPIs' },
+  { label: 'Patient', email: 'patient@haspataltech.demo', hint: 'Book, live serial, reports' },
+  { label: 'Reception', email: 'reception@haspataltech.demo', hint: 'Lookup, billing, audit' },
+  { label: 'Doctor', email: 'doctor@haspataltech.demo', hint: 'Queue & emergency delay' },
+  { label: 'Lab Tech', email: 'lab@haspataltech.demo', hint: 'Sample & results entry' },
+  { label: 'Pathologist', email: 'pathologist@haspataltech.demo', hint: 'Approve & notify' },
+  { label: 'Admin', email: 'admin@haspataltech.demo', hint: 'All branches & KPIs' },
 ];
 
 export default function LoginPage() {
@@ -60,19 +61,14 @@ export default function LoginPage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to CareBridge
+          Back to হাসপাতাল টেক
         </Link>
 
         <div className="grid md:grid-cols-12 rounded-lg border border-line bg-surface overflow-hidden">
           {/* Form Column */}
           <div className="md:col-span-7 p-6 sm:p-8 space-y-5">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="h-7 w-7 rounded bg-brand text-white flex items-center justify-center font-mono text-xs font-bold">
-                  CB
-                </span>
-                <span className="text-sm font-semibold text-ink">CareBridge Diagnostics</span>
-              </div>
+              <BrandLogo subtitle="" />
               <h1 className="text-2xl font-bold text-ink pt-2">
                 {mode === 'login' ? 'Sign in to your workspace' : 'Create patient account'}
               </h1>
@@ -135,7 +131,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full rounded-md border border-line bg-surface px-3 py-2 text-sm text-ink"
-                  placeholder="you@carebridge.demo"
+                  placeholder="you@haspataltech.demo"
                 />
               </div>
 

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: carebridge-api
+    name: haspatal-tech-api
     runtime: node
     rootDir: backend
     buildCommand: npm install && npm run build

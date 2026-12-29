@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { BrandLogo } from './BrandLogo';
 import { roleLabel } from '@/lib/format';
 import type { UserRole } from '@/lib/types';
 
@@ -73,14 +74,8 @@ export function AppShell({
       {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:w-60 lg:flex-col border-r border-line bg-surface">
         <div className="px-5 py-4 border-b border-line flex items-center gap-2.5">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="h-8 w-8 rounded-md bg-brand text-white flex items-center justify-center font-mono text-sm font-bold">
-              CB
-            </span>
-            <div>
-              <p className="text-sm font-semibold leading-none text-ink">CareBridge</p>
-              <p className="text-[11px] text-muted mt-0.5">Diagnostics & Care</p>
-            </div>
+          <Link href="/">
+            <BrandLogo />
           </Link>
         </div>
 
@@ -146,7 +141,7 @@ export function AppShell({
         <div className="no-print fixed inset-0 z-50 lg:hidden flex">
           <div className="w-64 bg-surface border-r border-line flex flex-col">
             <div className="px-4 py-3.5 border-b border-line flex items-center justify-between">
-              <span className="text-sm font-semibold text-ink">CareBridge</span>
+              <BrandLogo subtitle="" />
               <button
                 type="button"
                 aria-label="Close menu"

@@ -475,7 +475,7 @@ export default function PatientPortalPage() {
         reports.length === 0 ? (
           <EmptyState
             title="No lab reports found"
-            description="Diagnostic reports ordered at any CareBridge branch appear here under your single MRN."
+            description="Diagnostic reports ordered at any হাসপাতাল টেক branch appear here under your single MRN."
           />
         ) : (
           <div className="space-y-3">

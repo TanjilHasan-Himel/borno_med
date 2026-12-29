@@ -1,4 +1,4 @@
-# CareBridge Diagnostics — Technical Assessment Write-Up
+# হাসপাতাল টেক (Haspatal Tech) — Technical Assessment Write-Up
 
 *(Ready to copy and paste directly into Google Docs with public viewer access.)*
 

@@ -52,16 +52,16 @@ async function seed(): Promise<void> {
 
     // 2. Demo Users (100% fictional identities)
     const userDefs = [
-      { email: 'admin@carebridge.demo', name: 'Nusrat Jahan', role: 'ADMIN', branch: null },
-      { email: 'reception@carebridge.demo', name: 'Rakibul Islam', role: 'RECEPTIONIST', branch: branchIds.PAN },
-      { email: 'doctor@carebridge.demo', name: 'Dr. Farhana Rahman', role: 'DOCTOR', branch: branchIds.PAN },
-      { email: 'doctor2@carebridge.demo', name: 'Dr. Mahmudul Hasan', role: 'DOCTOR', branch: branchIds.DHA },
-      { email: 'doctor3@carebridge.demo', name: 'Dr. Tasnim Chowdhury', role: 'DOCTOR', branch: branchIds.UTT },
-      { email: 'doctor4@carebridge.demo', name: 'Dr. Kamrul Alam', role: 'DOCTOR', branch: branchIds.PAN },
-      { email: 'lab@carebridge.demo', name: 'Sajid Hossain', role: 'LAB_TECH', branch: branchIds.PAN },
-      { email: 'pathologist@carebridge.demo', name: 'Dr. Shireen Akter', role: 'PATHOLOGIST', branch: branchIds.PAN },
-      { email: 'patient@carebridge.demo', name: 'Tariqul Karim', role: 'PATIENT', branch: branchIds.PAN },
-      { email: 'patient2@carebridge.demo', name: 'Maliha Sultana', role: 'PATIENT', branch: branchIds.DHA },
+      { email: 'admin@haspataltech.demo', name: 'Nusrat Jahan', role: 'ADMIN', branch: null },
+      { email: 'reception@haspataltech.demo', name: 'Rakibul Islam', role: 'RECEPTIONIST', branch: branchIds.PAN },
+      { email: 'doctor@haspataltech.demo', name: 'Dr. Farhana Rahman', role: 'DOCTOR', branch: branchIds.PAN },
+      { email: 'doctor2@haspataltech.demo', name: 'Dr. Mahmudul Hasan', role: 'DOCTOR', branch: branchIds.DHA },
+      { email: 'doctor3@haspataltech.demo', name: 'Dr. Tasnim Chowdhury', role: 'DOCTOR', branch: branchIds.UTT },
+      { email: 'doctor4@haspataltech.demo', name: 'Dr. Kamrul Alam', role: 'DOCTOR', branch: branchIds.PAN },
+      { email: 'lab@haspataltech.demo', name: 'Sajid Hossain', role: 'LAB_TECH', branch: branchIds.PAN },
+      { email: 'pathologist@haspataltech.demo', name: 'Dr. Shireen Akter', role: 'PATHOLOGIST', branch: branchIds.PAN },
+      { email: 'patient@haspataltech.demo', name: 'Tariqul Karim', role: 'PATIENT', branch: branchIds.PAN },
+      { email: 'patient2@haspataltech.demo', name: 'Maliha Sultana', role: 'PATIENT', branch: branchIds.DHA },
     ];
 
     const userIds: Record<string, string> = {};
@@ -78,10 +78,10 @@ async function seed(): Promise<void> {
 
     // 3. Doctors
     const doctorDefs = [
-      { email: 'doctor@carebridge.demo', branch: branchIds.PAN, specialty: 'Internal Medicine', room: 'Room 204', fee: 1200, avg: 12 },
-      { email: 'doctor4@carebridge.demo', branch: branchIds.PAN, specialty: 'Cardiology', room: 'Room 302', fee: 1500, avg: 15 },
-      { email: 'doctor2@carebridge.demo', branch: branchIds.DHA, specialty: 'Pediatrics', room: 'Room 108', fee: 1000, avg: 10 },
-      { email: 'doctor3@carebridge.demo', branch: branchIds.UTT, specialty: 'Neurology', room: 'Room 401', fee: 1600, avg: 18 },
+      { email: 'doctor@haspataltech.demo', branch: branchIds.PAN, specialty: 'Internal Medicine', room: 'Room 204', fee: 1200, avg: 12 },
+      { email: 'doctor4@haspataltech.demo', branch: branchIds.PAN, specialty: 'Cardiology', room: 'Room 302', fee: 1500, avg: 15 },
+      { email: 'doctor2@haspataltech.demo', branch: branchIds.DHA, specialty: 'Pediatrics', room: 'Room 108', fee: 1000, avg: 10 },
+      { email: 'doctor3@haspataltech.demo', branch: branchIds.UTT, specialty: 'Neurology', room: 'Room 401', fee: 1600, avg: 18 },
     ];
 
     const doctorIds: Record<string, string> = {};
@@ -98,8 +98,8 @@ async function seed(): Promise<void> {
 
     // 4. Global Patients
     const patientDefs = [
-      { email: 'patient@carebridge.demo', name: 'Tariqul Karim', phone: '01711000101', gender: 'MALE', blood: 'B+', branch: branchIds.PAN },
-      { email: 'patient2@carebridge.demo', name: 'Maliha Sultana', phone: '01711000102', gender: 'FEMALE', blood: 'O+', branch: branchIds.DHA },
+      { email: 'patient@haspataltech.demo', name: 'Tariqul Karim', phone: '01711000101', gender: 'MALE', blood: 'B+', branch: branchIds.PAN },
+      { email: 'patient2@haspataltech.demo', name: 'Maliha Sultana', phone: '01711000102', gender: 'FEMALE', blood: 'O+', branch: branchIds.DHA },
       { email: null, name: 'Rafiqul Ahmed', phone: '01711000103', gender: 'MALE', blood: 'A+', branch: branchIds.PAN },
       { email: null, name: 'Sumaiya Yasmin', phone: '01711000104', gender: 'FEMALE', blood: 'AB+', branch: branchIds.UTT },
       { email: null, name: 'Imran Chowdhury', phone: '01711000105', gender: 'MALE', blood: 'O-', branch: branchIds.PAN },
@@ -168,7 +168,7 @@ async function seed(): Promise<void> {
     // 7. Seed sample live queue & lab data only if appointments table is empty (idempotent)
     const apptCount = await client.query<{ cnt: string }>('SELECT COUNT(*)::text AS cnt FROM appointments');
     if (Number(apptCount.rows[0].cnt) === 0) {
-      const farhanaId = doctorIds['doctor@carebridge.demo'];
+      const farhanaId = doctorIds['doctor@haspataltech.demo'];
       const slotRows = await client.query<{ id: string; serial_no: number }>(
         `SELECT id, serial_no FROM appointment_slots
           WHERE doctor_id = $1 AND slot_date = $2::date
@@ -213,20 +213,20 @@ async function seed(): Promise<void> {
           await client.query(
             `INSERT INTO payment_transactions (invoice_id, type, amount_bdt, method, recorded_by, note)
              VALUES ($1, 'PAYMENT', $2, 'BKASH', $3, 'Initial seed payment')`,
-            [inv.rows[0].id, cfg.paid, userIds['reception@carebridge.demo']]
+            [inv.rows[0].id, cfg.paid, userIds['reception@haspataltech.demo']]
           );
         }
       }
 
       // Seed 3 lab orders across workflow states
-      const labTechId = userIds['lab@carebridge.demo'];
-      const pathoId = userIds['pathologist@carebridge.demo'];
+      const labTechId = userIds['lab@haspataltech.demo'];
+      const pathoId = userIds['pathologist@haspataltech.demo'];
 
       const order1 = await client.query<{ id: string }>(
         `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, result_value, result_summary, last_edited_by, reviewed_by, approved_at, version)
          VALUES ($1, $2, $3, $3, $4, 'APPROVED', 'SMP-101A', '5.3%', 'Within normal glycemic control range.', $5, $6, NOW() - INTERVAL '2 hours', 4)
          RETURNING id`,
-        [patientIds[0], branchIds.PAN, userIds['doctor@carebridge.demo'], testIds.HBA1C, labTechId, pathoId]
+        [patientIds[0], branchIds.PAN, userIds['doctor@haspataltech.demo'], testIds.HBA1C, labTechId, pathoId]
       );
       const invOrder1 = await client.query<{ id: string }>(
         `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
@@ -237,14 +237,14 @@ async function seed(): Promise<void> {
       await client.query(
         `INSERT INTO payment_transactions (invoice_id, type, amount_bdt, method, recorded_by, note)
          VALUES ($1, 'PAYMENT', 1100, 'CASH', $2, 'Initial seed payment')`,
-        [invOrder1.rows[0].id, userIds['reception@carebridge.demo']]
+        [invOrder1.rows[0].id, userIds['reception@haspataltech.demo']]
       );
 
       const order2 = await client.query<{ id: string }>(
         `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, result_value, result_summary, last_edited_by, version)
          VALUES ($1, $2, $3, $3, $4, 'PENDING_REVIEW', 'SMP-204B', 'WBC 12.4 × 10^9/L', 'Mildly elevated WBC; pathologist review requested.', $5, 3)
          RETURNING id`,
-        [patientIds[2], branchIds.PAN, userIds['doctor@carebridge.demo'], testIds.CBC, labTechId]
+        [patientIds[2], branchIds.PAN, userIds['doctor@haspataltech.demo'], testIds.CBC, labTechId]
       );
       await client.query(
         `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
@@ -256,7 +256,7 @@ async function seed(): Promise<void> {
         `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, last_edited_by, version)
          VALUES ($1, $2, $3, $3, $4, 'PROCESSING', 'SMP-309C', $5, 2)
          RETURNING id`,
-        [patientIds[1], branchIds.PAN, userIds['doctor@carebridge.demo'], testIds.LIPID, labTechId]
+        [patientIds[1], branchIds.PAN, userIds['doctor@haspataltech.demo'], testIds.LIPID, labTechId]
       );
       await client.query(
         `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)

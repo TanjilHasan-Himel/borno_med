@@ -1,7 +1,7 @@
 export const openApiSpec = {
   openapi: '3.0.3',
   info: {
-    title: 'CareBridge Diagnostics API',
+    title: 'হাসপাতাল টেক API',
     version: '1.0.0',
     description:
       'Multi-branch healthcare & diagnostic API with double-booking prevention, live SSE queue updates, lab workflow optimistic locking, append-only billing ledger, and immutable audit logging.',
@@ -34,7 +34,7 @@ export const openApiSpec = {
                 type: 'object',
                 required: ['email', 'password'],
                 properties: {
-                  email: { type: 'string', example: 'patient@carebridge.demo' },
+                  email: { type: 'string', example: 'patient@haspataltech.demo' },
                   password: { type: 'string', example: 'Demo@1234' },
                 },
               },

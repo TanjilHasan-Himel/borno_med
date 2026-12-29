@@ -333,7 +333,7 @@ labRouter.post(
         patientId: current.patient_id,
         eventType: 'REPORT_READY',
         title: `Lab report ready: ${current.test_name}`,
-        body: `Your approved report (${current.order_no}) for ${current.test_name} is now available in your patient portal across all CareBridge branches.`,
+        body: `Your approved report (${current.order_no}) for ${current.test_name} is now available in your patient portal across all হাসপাতাল টেক branches.`,
         channels: ['IN_APP', 'SMS_SIM', 'EMAIL_SIM'],
       });
 

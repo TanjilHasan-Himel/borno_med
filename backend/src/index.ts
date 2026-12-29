@@ -6,7 +6,7 @@ const env = getEnv();
 const app = createApp();
 
 const server = app.listen(env.PORT, () => {
-  console.log(`CareBridge API listening on port ${env.PORT}`);
+  console.log(`Haspatal Tech API listening on port ${env.PORT}`);
 });
 
 async function shutdown(signal: string): Promise<void> {

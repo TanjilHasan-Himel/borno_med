@@ -1,4 +1,4 @@
-# CareBridge Diagnostics
+# হাসপাতাল টেক (Haspatal Tech)
 
 Multi-branch healthcare & diagnostic center platform built for the **Borno Code Full Stack Developer Technical Assessment**.
 
