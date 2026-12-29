@@ -12,52 +12,25 @@ Multi-branch healthcare & diagnostic center platform built for the **Borno Code 
 ## System Flow Chart
 
 ```mermaid
-flowchart TD
-    classDef startNode fill:#0C4E46,stroke:#083832,stroke-width:2px,color:#FFFFFF,font-weight:bold
-    classDef patientNode fill:#E6F4F1,stroke:#0F766E,stroke-width:1.5px,color:#0F2A26
-    classDef doctorNode fill:#EFF6FF,stroke:#1D4ED8,stroke-width:1.5px,color:#1E3A8A
-    classDef labNode fill:#FEF3C7,stroke:#B45309,stroke-width:1.5px,color:#78350F
-    classDef billingNode fill:#F3E8FF,stroke:#7E22CE,stroke-width:1.5px,color:#581C87
-    classDef guardNode fill:#FEE2E2,stroke:#B91C1C,stroke-width:1.5px,color:#7F1D1D
-    classDef liveNode fill:#DCFCE7,stroke:#15803D,stroke-width:1.5px,color:#14532D
+flowchart LR
+    classDef teal fill:#0C4E46,stroke:#083832,stroke-width:2px,color:#FFFFFF
+    classDef mint fill:#E6F4F1,stroke:#0F766E,stroke-width:1.5px,color:#0F2A26
+    classDef blue fill:#EFF6FF,stroke:#1D4ED8,stroke-width:1.5px,color:#1E3A8A
+    classDef amber fill:#FEF3C7,stroke:#B45309,stroke-width:1.5px,color:#78350F
+    classDef purple fill:#F3E8FF,stroke:#7E22CE,stroke-width:1.5px,color:#581C87
+    classDef green fill:#DCFCE7,stroke:#15803D,stroke-width:1.5px,color:#14532D
 
-    A["Patient / Staff Entry (/login or /reception)"]:::startNode
-    A --> B{"Auth & Role Check\n(JWT HttpOnly Cookie + RBAC)"}:::guardNode
+    S1["1. Onboard & Auth<br/>JWT + RBAC + Global MRN<br/>(Panthapath · Dhanmondi · Uttara)"]:::teal
+    S2["2. Book Slot<br/>SELECT FOR UPDATE<br/>+ Unique Slot Lock (409 on race)"]:::mint
+    S3["3. Doctor Console<br/>Live Serial + Rx PDF<br/>Barcode · QR · Multi-Test Order"]:::blue
+    S4["4. Lab Pipeline<br/>Collected → Processing → Review<br/>Version Lock (409) · Live SSE"]:::amber
+    S5["5. Pathologist Sign-Off<br/>Single / Batch Approve<br/>Self-Approval Blocked (403)"]:::green
+    S6["6. Report & Ledger<br/>Verified PDF · Append-Only Pay<br/>Immutable Audit & /profile"]:::purple
 
-    B -- "PATIENT" --> P1["Global MRN Profile (CB-YYYY-NNNN)\nPhone Link Across 3 Branches + QR & Barcode"]:::patientNode
-    B -- "ADMIN / RECEPTIONIST" --> R1["Cross-Branch Lookup & Walk-In\nOnboard Doctors (/reception) & Staff (/profile)"]:::billingNode
-
-    P1 --> C["Pick Branch or All Specialists\n(Medicine, Cardiology, Pediatrics, Neurology, Neurosurgeon)"]:::patientNode
-    R1 --> C
-
-    C --> D["POST /api/appointments\nBEGIN Transaction + SELECT ... FOR UPDATE"]:::startNode
-    D --> DCheck{"Slot OPEN?\n(ux_appointments_active_slot)"}:::guardNode
-    DCheck -- "Race / Already Taken" --> D409["409 SLOT_UNAVAILABLE\nNo Double Booking"]:::guardNode
-    DCheck -- "Available" --> DCommit["Auto NEW vs FOLLOW-UP (30 days)\nCreate Appointment + Invoice + Alert + Audit Log\nCOMMIT"]:::liveNode
-
-    DCommit --> SSE1["Live SSE Push (/api/events/queue)\nZero-PII TV Board (/queue) + Patient ETA"]:::liveNode
-    DCommit --> DOC1["Doctor Console (/doctor)\nCall In + Vitals + Clinical Advice / Rx"]:::doctorNode
-
-    DOC1 --> EMG["Emergency Delay / Cancel\nAtomic Bulk Shift + Queue Patient Alerts"]:::guardNode
-    DOC1 --> SLIP["Visit & Rx Sheet (A4 / 1-Click jsPDF)\nTracking No + Code-39 Barcode + QR + Booth Routing"]:::doctorNode
-    DOC1 --> LAB0["Multi-Test Order (testIds[])\nAuto Invoices + Booth Routing\n(Sample Booth 1 / X-Ray 105 / ECG 108)"]:::doctorNode
-
-    LAB0 --> LAB1["Lab Pipeline (/lab)\nORDERED -> SAMPLE_COLLECTED -> PROCESSING"]:::labNode
-    LAB1 --> LVer{"Optimistic Lock Check\n(WHERE version = $v)"}:::guardNode
-    LVer -- "Stale Edit" --> L409["409 VERSION_CONFLICT\nReload Latest Server Row"]:::guardNode
-    LVer -- "Valid" --> LAB2["PENDING_REVIEW\n(Draft Values Hidden From Patient)"]:::labNode
-
-    LAB1 --> SSE2["Live SSE 'lab_update'\nUpdates Patient 5-Step Progress Bar"]:::liveNode
-    LAB2 --> PATH{"PATHOLOGIST Only?\n(last_edited_by != reviewer)"}:::guardNode
-    PATH -- "Tech / Self-Approve" --> P403["403 SELF_APPROVAL_BLOCKED"]:::guardNode
-    PATH -- "Approved (Single or Batch)" --> LAB3["APPROVED Report\nSSE 'report_ready' + Patient PDF Download"]:::liveNode
-
-    DCommit --> INV["Append-Only Billing Ledger (/reception)\nPartial Pay / Discount Cap (20%) / Refund\n(Invoices Blocked From Doctor & Lab: 403)"]:::billingNode
-    INV --> AUD["Immutable DB Triggers\n(payment_transactions & audit_logs)"]:::guardNode
-    LAB3 --> AUD
-    R1 --> AUD
-    AUD --> PROF["Isolated /profile & Admin KPIs\n(Own Audit Trail: /api/audit-logs/me)"]:::startNode
+    S1 --> S2 --> S3 --> S4 --> S5 --> S6
 ```
+
+**Core Safety Rules:** `Zero-PII /queue TV Board` · `Draft Lab Values Hidden Until Approved` · `Doctor/Lab Blocked From Invoices (403)` · `DB Triggers Block Audit/Payment Mutation`
 
 ---
 
