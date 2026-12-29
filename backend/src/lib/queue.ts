@@ -1,4 +1,5 @@
 import { query } from '../db/pool';
+import { todayDhakaIso } from './date';
 
 export interface PublicDoctorQueue {
   doctorId: string;
@@ -40,7 +41,7 @@ export async function getPublicQueueSnapshot(
   branchId?: string,
   slotDate?: string
 ): Promise<PublicDoctorQueue[]> {
-  const targetDate = slotDate ?? new Date().toISOString().slice(0, 10);
+  const targetDate = slotDate ?? todayDhakaIso();
 
   const docParams: unknown[] = [];
   let docWhere = 'd.active = TRUE';

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { query, withTx } from '../db/pool';
+import { todayDhakaIso } from '../lib/date';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { asyncHandler } from '../middleware/errors';
 import { handlePatientStream } from '../realtime/sse';
@@ -12,7 +13,7 @@ adminRouter.get(
   requireRole('RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const user = req.user!;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayDhakaIso();
     const branchFilter = user.role === 'ADMIN' ? null : user.branchId;
     const params = branchFilter ? [today, branchFilter] : [today];
     const branchClause = branchFilter ? 'WHERE b.id = $2' : 'WHERE b.active = TRUE';

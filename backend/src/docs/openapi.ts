@@ -48,6 +48,28 @@ export const openApiSpec = {
       post: {
         summary: 'Register a new patient portal account (creates or links global MRN)',
         security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['fullName', 'email', 'password', 'phone'],
+                properties: {
+                  fullName: { type: 'string', minLength: 2, maxLength: 120 },
+                  email: { type: 'string', format: 'email' },
+                  password: { type: 'string', minLength: 8, maxLength: 100 },
+                  phone: { type: 'string', minLength: 10, maxLength: 20 },
+                  ageYears: { type: 'integer', minimum: 0, maximum: 130 },
+                  gender: { type: 'string', enum: ['MALE', 'FEMALE', 'OTHER'] },
+                  bloodGroup: { type: 'string', enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] },
+                  allergies: { type: 'string', maxLength: 250 },
+                  homeBranchId: { type: 'string', format: 'uuid' },
+                },
+              },
+            },
+          },
+        },
         responses: { '201': { description: 'Registered' }, '409': { description: 'Email or phone already exists' } },
       },
     },
@@ -80,6 +102,7 @@ export const openApiSpec = {
         security: [],
         parameters: [
           { name: 'branchId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'date', in: 'query', schema: { type: 'string', format: 'date', example: '2026-12-29' } },
         ],
         responses: { '200': { description: 'Live queue snapshot' } },
       },
@@ -88,6 +111,10 @@ export const openApiSpec = {
       get: {
         summary: 'SSE stream for live public waiting-room queue updates',
         security: [],
+        parameters: [
+          { name: 'branchId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'date', in: 'query', schema: { type: 'string', format: 'date', example: '2026-12-29' } },
+        ],
         responses: { '200': { description: 'text/event-stream' } },
       },
     },
@@ -125,7 +152,8 @@ export const openApiSpec = {
                 properties: {
                   slotId: { type: 'string', format: 'uuid' },
                   patientId: { type: 'string', format: 'uuid' },
-                  reason: { type: 'string' },
+                  reason: { type: 'string', maxLength: 300 },
+                  visitType: { type: 'string', enum: ['NEW', 'FOLLOW_UP'] },
                 },
               },
             },
@@ -134,10 +162,50 @@ export const openApiSpec = {
         responses: { '201': { description: 'Booked' }, '409': { description: 'Slot already booked' } },
       },
     },
+    '/api/appointments/{id}/vitals': {
+      patch: {
+        summary: 'Record or update appointment vitals and latest patient vitals',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  bpReading: { type: 'string', maxLength: 16 },
+                  pulseBpm: { type: 'integer', minimum: 25, maximum: 260 },
+                  weightKg: { type: 'number', minimum: 0.5, maximum: 400 },
+                  tempF: { type: 'number', minimum: 90, maximum: 112 },
+                },
+              },
+            },
+          },
+        },
+        responses: { '200': { description: 'Vitals updated' }, '403': { description: 'Forbidden' }, '404': { description: 'Not found' } },
+      },
+    },
     '/api/appointments/{id}/status': {
       patch: {
         summary: 'Advance queue status (WAITING, IN_CONSULT, COMPLETED, SKIPPED, CANCELLED)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['WAITING', 'IN_CONSULT', 'COMPLETED', 'SKIPPED', 'CANCELLED'] },
+                  notes: { type: 'string', maxLength: 500 },
+                  reason: { type: 'string', maxLength: 300 },
+                  expectedVersion: { type: 'integer', minimum: 1 },
+                },
+              },
+            },
+          },
+        },
         responses: { '200': { description: 'Updated' }, '409': { description: 'Version conflict or doctor busy' } },
       },
     },
@@ -153,12 +221,50 @@ export const openApiSpec = {
     },
     '/api/lab-orders': {
       get: { summary: 'List lab orders (draft values hidden from patients)', responses: { '200': { description: 'Orders' } } },
-      post: { summary: 'Create lab order + invoice atomically', responses: { '201': { description: 'Created' } } },
+      post: {
+        summary: 'Create lab order + invoice atomically',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['patientId', 'testId'],
+                properties: {
+                  patientId: { type: 'string', format: 'uuid' },
+                  testId: { type: 'string', format: 'uuid' },
+                  branchId: { type: 'string', format: 'uuid' },
+                },
+              },
+            },
+          },
+        },
+        responses: { '201': { description: 'Created' } },
+      },
     },
     '/api/lab-orders/{id}': {
       patch: {
         summary: 'Update lab sample/result with optimistic locking (version required)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['version'],
+                properties: {
+                  version: { type: 'integer', minimum: 1 },
+                  status: { type: 'string', enum: ['SAMPLE_COLLECTED', 'PROCESSING', 'PENDING_REVIEW', 'CANCELLED'] },
+                  sampleCode: { type: 'string', minLength: 3, maxLength: 40 },
+                  resultValue: { type: 'string', maxLength: 200 },
+                  resultSummary: { type: 'string', maxLength: 1000 },
+                  reason: { type: 'string', maxLength: 300 },
+                },
+              },
+            },
+          },
+        },
         responses: { '200': { description: 'Updated' }, '409': { description: 'Optimistic lock conflict' } },
       },
     },
@@ -166,6 +272,21 @@ export const openApiSpec = {
       post: {
         summary: 'Pathologist-only report approval (blocks self-approval, triggers patient alert)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['version'],
+                properties: {
+                  version: { type: 'integer', minimum: 1 },
+                  resultSummary: { type: 'string', maxLength: 1000 },
+                },
+              },
+            },
+          },
+        },
         responses: { '200': { description: 'Approved' }, '403': { description: 'Forbidden / self-approval' }, '409': { description: 'Version conflict' } },
       },
     },
@@ -183,6 +304,22 @@ export const openApiSpec = {
       patch: {
         summary: 'Apply capped discount with required reason',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['discountBdt', 'reason'],
+                properties: {
+                  discountBdt: { type: 'integer', minimum: 0, maximum: 1000000 },
+                  reason: { type: 'string', minLength: 4, maxLength: 300 },
+                  expectedVersion: { type: 'integer', minimum: 1 },
+                },
+              },
+            },
+          },
+        },
         responses: { '200': { description: 'Discount applied' }, '403': { description: 'Limit exceeded' } },
       },
     },
@@ -190,6 +327,23 @@ export const openApiSpec = {
       post: {
         summary: 'Record partial or full payment (overpayment rejected)',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['amountBdt'],
+                properties: {
+                  amountBdt: { type: 'integer', minimum: 1, maximum: 1000000 },
+                  method: { type: 'string', enum: ['CASH', 'BKASH', 'CARD', 'BANK'], default: 'CASH' },
+                  reference: { type: 'string', maxLength: 100 },
+                  note: { type: 'string', maxLength: 300 },
+                },
+              },
+            },
+          },
+        },
         responses: { '201': { description: 'Recorded' }, '400': { description: 'Overpayment' } },
       },
     },
@@ -197,6 +351,22 @@ export const openApiSpec = {
       post: {
         summary: 'Record refund against net paid balance',
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['amountBdt', 'note'],
+                properties: {
+                  amountBdt: { type: 'integer', minimum: 1, maximum: 1000000 },
+                  method: { type: 'string', enum: ['CASH', 'BKASH', 'CARD', 'BANK'], default: 'CASH' },
+                  note: { type: 'string', minLength: 4, maxLength: 300 },
+                },
+              },
+            },
+          },
+        },
         responses: { '201': { description: 'Refunded' }, '400': { description: 'Exceeds paid' } },
       },
     },

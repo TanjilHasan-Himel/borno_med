@@ -1,19 +1,13 @@
 import bcrypt from 'bcryptjs';
+import { addDaysDhakaIso, todayDhakaIso } from '../lib/date';
 import { closePool, withTx } from './pool';
 
 const DEMO_PASSWORD = process.env.SEED_PASSWORD || 'Demo@1234';
 
-function addDays(base: Date, days: number): string {
-  const copy = new Date(base);
-  copy.setDate(copy.getDate() + days);
-  return copy.toISOString().slice(0, 10);
-}
-
 async function seed(): Promise<void> {
   const hash = await bcrypt.hash(DEMO_PASSWORD, 10);
-  const today = new Date();
-  const todayStr = addDays(today, 0);
-  const tomorrowStr = addDays(today, 1);
+  const todayStr = todayDhakaIso();
+  const tomorrowStr = addDaysDhakaIso(1);
 
   await withTx(async (client) => {
     // 1. Branches
@@ -221,12 +215,14 @@ async function seed(): Promise<void> {
       // Seed 3 lab orders across workflow states
       const labTechId = userIds['lab@haspataltech.demo'];
       const pathoId = userIds['pathologist@haspataltech.demo'];
+      const docUserId = userIds['doctor@haspataltech.demo'];
+      const docProfileId = doctorIds['doctor@haspataltech.demo'];
 
       const order1 = await client.query<{ id: string }>(
         `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, result_value, result_summary, last_edited_by, reviewed_by, approved_at, version)
-         VALUES ($1, $2, $3, $3, $4, 'APPROVED', 'SMP-101A', '5.3%', 'Within normal glycemic control range.', $5, $6, NOW() - INTERVAL '2 hours', 4)
+         VALUES ($1, $2, $3, $4, $5, 'APPROVED', 'SMP-101A', '5.3%', 'Within normal glycemic control range.', $6, $7, NOW() - INTERVAL '2 hours', 4)
          RETURNING id`,
-        [patientIds[0], branchIds.PAN, userIds['doctor@haspataltech.demo'], testIds.HBA1C, labTechId, pathoId]
+        [patientIds[0], branchIds.PAN, docUserId, docProfileId, testIds.HBA1C, labTechId, pathoId]
       );
       const invOrder1 = await client.query<{ id: string }>(
         `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
@@ -242,9 +238,9 @@ async function seed(): Promise<void> {
 
       const order2 = await client.query<{ id: string }>(
         `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, result_value, result_summary, last_edited_by, version)
-         VALUES ($1, $2, $3, $3, $4, 'PENDING_REVIEW', 'SMP-204B', 'WBC 12.4 × 10^9/L', 'Mildly elevated WBC; pathologist review requested.', $5, 3)
+         VALUES ($1, $2, $3, $4, $5, 'PENDING_REVIEW', 'SMP-204B', 'WBC 12.4 × 10^9/L', 'Mildly elevated WBC; pathologist review requested.', $6, 3)
          RETURNING id`,
-        [patientIds[2], branchIds.PAN, userIds['doctor@haspataltech.demo'], testIds.CBC, labTechId]
+        [patientIds[2], branchIds.PAN, docUserId, docProfileId, testIds.CBC, labTechId]
       );
       await client.query(
         `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)
@@ -254,9 +250,9 @@ async function seed(): Promise<void> {
 
       const order3 = await client.query<{ id: string }>(
         `INSERT INTO lab_orders (patient_id, branch_id, ordered_by, doctor_id, test_id, status, sample_code, last_edited_by, version)
-         VALUES ($1, $2, $3, $3, $4, 'PROCESSING', 'SMP-309C', $5, 2)
+         VALUES ($1, $2, $3, $4, $5, 'PROCESSING', 'SMP-309C', $6, 2)
          RETURNING id`,
-        [patientIds[1], branchIds.PAN, userIds['doctor@haspataltech.demo'], testIds.LIPID, labTechId]
+        [patientIds[1], branchIds.PAN, docUserId, docProfileId, testIds.LIPID, labTechId]
       );
       await client.query(
         `INSERT INTO invoices (patient_id, branch_id, lab_order_id, description, subtotal_bdt, status)

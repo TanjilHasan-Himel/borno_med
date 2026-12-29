@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { query, withTx } from '../db/pool';
 import { queueNotification, writeAudit } from '../lib/audit';
+import { todayDhakaIso } from '../lib/date';
 import { assertBranchAccess, requireAuth, requireRole } from '../middleware/auth';
 import { AppError, asyncHandler } from '../middleware/errors';
 import { emitPatientEvent, emitQueueUpdate } from '../realtime/sse';
@@ -279,7 +280,7 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   DELAYED: ['WAITING', 'IN_CONSULT', 'SKIPPED', 'CANCELLED'],
   WAITING: ['IN_CONSULT', 'SKIPPED', 'CANCELLED'],
   IN_CONSULT: ['COMPLETED', 'SKIPPED'],
-  SKIPPED: ['WAITING', 'CANCELLED'],
+  SKIPPED: ['WAITING', 'IN_CONSULT', 'CANCELLED'],
   COMPLETED: [],
   CANCELLED: [],
 };
@@ -495,7 +496,7 @@ appointmentsRouter.post(
     const doctorId = req.params.id;
     const body = emergencyShiftSchema.parse(req.body);
     const user = req.user!;
-    const targetDate = body.slotDate ?? new Date().toISOString().slice(0, 10);
+    const targetDate = body.slotDate ?? todayDhakaIso();
 
     if (body.mode === 'DELAY' && !body.delayMinutes) {
       throw new AppError(400, 'DELAY_REQUIRED', 'delayMinutes is required when mode is DELAY');

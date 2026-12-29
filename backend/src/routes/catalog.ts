@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { query } from '../db/pool';
+import { todayDhakaIso } from '../lib/date';
 import { getPublicQueueSnapshot } from '../lib/queue';
 import { asyncHandler } from '../middleware/errors';
 import { handlePublicQueueStream } from '../realtime/sse';
@@ -9,7 +10,7 @@ export const catalogRouter = Router();
 catalogRouter.get(
   '/branches',
   asyncHandler(async (_req, res) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayDhakaIso();
     const { rows } = await query(
       `SELECT b.id, b.code, b.name, b.address, b.phone,
               COUNT(DISTINCT d.id)::int AS active_doctors,
@@ -59,7 +60,7 @@ catalogRouter.get(
     const date =
       typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
         ? req.query.date
-        : new Date().toISOString().slice(0, 10);
+        : todayDhakaIso();
 
     const params: unknown[] = [date];
     let where = 's.slot_date = $1::date';
